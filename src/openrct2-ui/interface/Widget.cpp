@@ -557,17 +557,18 @@ namespace OpenRCT2::Ui
         topLeft = w.windowPos + ScreenCoordsXY{ widget->left + 2, widget->top + 1 };
         int32_t width = widget->width() - 5;
 
+        const auto closeSize = Config::Get().interface.enlargedUi ? kCloseButtonSizeTouch : kCloseButtonSize;
         if (static_cast<size_t>(widgetIndex + 1) < w.widgets.size()
             && (w.widgets[widgetIndex + 1]).type == WidgetType::closeBox)
         {
-            width -= kCloseButtonSize.width;
+            width -= closeSize.width;
             if (static_cast<size_t>(widgetIndex + 2) < w.widgets.size()
                 && (w.widgets[widgetIndex + 2]).type == WidgetType::closeBox)
-                width -= kCloseButtonSize.width;
+                width -= closeSize.width;
         }
         topLeft.x += width / 2;
         if (Config::Get().interface.windowButtonsOnTheLeft)
-            topLeft.x += kCloseButtonSize.width;
+            topLeft.x += closeSize.width;
         if (Config::Get().interface.enlargedUi)
             topLeft.y += kTitleHeightLarge / 4;
 

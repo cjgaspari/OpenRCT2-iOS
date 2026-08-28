@@ -35,6 +35,10 @@
 #include <openrct2/ui/WindowManager.h>
 #include <openrct2/world/Park.h>
 
+#if defined(__APPLE__) && defined(__MACH__)
+    #include <TargetConditionals.h>
+#endif
+
 namespace OpenRCT2::Ui::Windows
 {
     using namespace OpenRCT2::Drawing;
@@ -43,6 +47,15 @@ namespace OpenRCT2::Ui::Windows
 
     static constexpr StringId kWindowTitle = kStringIdNone;
     static constexpr int32_t kWindowHeight = 224;
+#if defined(__APPLE__) && defined(__MACH__) && TARGET_OS_IOS
+    static constexpr int16_t kParkWindowWidth = 310;
+    static constexpr int16_t kParkGraphMinWidth = 310;
+    static constexpr int16_t kParkStatsHeight = 185;
+#else
+    static constexpr int16_t kParkWindowWidth = 230;
+    static constexpr int16_t kParkGraphMinWidth = 268;
+    static constexpr int16_t kParkStatsHeight = 119;
+#endif
 
     static constexpr ScreenCoordsXY kGraphTopLeftPadding{ 45, 20 };
     static constexpr ScreenCoordsXY kGraphBottomRightPadding{ 25, 10 };
@@ -109,7 +122,7 @@ namespace OpenRCT2::Ui::Windows
     };
 
     static constexpr auto _entranceWidgets = makeWidgets(
-        makeParkWidgets(230),
+        makeParkWidgets(kParkWindowWidth),
         makeWidget({  3,  46}, {202, 115}, WidgetType::viewport,     WindowColour::secondary                                                                               ), // viewport
         makeWidget({  3, 161}, {202,  11}, WidgetType::labelCentred, WindowColour::secondary                                                                               ), // status
         makeWidget({205,  49}, { 24,  24}, WidgetType::flatBtn,      WindowColour::secondary, 0xFFFFFFFF,                          STR_OPEN_OR_CLOSE_PARK_TIP              ), // open / close
@@ -121,30 +134,30 @@ namespace OpenRCT2::Ui::Windows
     );
 
     static constexpr auto _ratingWidgets = makeWidgets(
-        makeParkWidgets(255)
+        makeParkWidgets(kParkGraphMinWidth)
     );
 
     static constexpr auto _guestsWidgets = makeWidgets(
-        makeParkWidgets(255)
+        makeParkWidgets(kParkGraphMinWidth)
     );
 
     static constexpr auto _priceWidgets = makeWidgets(
-        makeParkWidgets(230),
+        makeParkWidgets(kParkWindowWidth),
         makeWidget                ({ 21, 50}, {126, 14}, WidgetType::label,   WindowColour::secondary, STR_ADMISSION_PRICE),
         makeHoldableSpinnerWidgets({147, 50}, { 76, 14}, WidgetType::spinner, WindowColour::secondary                     ) // Price (3 widgets)
     );
 
     static constexpr auto _statsWidgets = makeWidgets(
-        makeParkWidgets(230)
+        makeParkWidgets(kParkWindowWidth)
     );
 
     static constexpr auto _objectiveWidgets = makeWidgets(
-        makeParkWidgets(230),
+        makeParkWidgets(kParkWindowWidth),
         makeWidget({7, 207}, {216, 14}, WidgetType::button, WindowColour::secondary, STR_ENTER_NAME_INTO_SCENARIO_CHART) // enter name
     );
 
     static constexpr auto _awardsWidgets = makeWidgets(
-        makeParkWidgets(230)
+        makeParkWidgets(kParkWindowWidth)
     );
 
     static std::span<const Widget> _pagedWidgets[] = {
@@ -431,7 +444,7 @@ namespace OpenRCT2::Ui::Windows
         void onResizeEntrance()
         {
             flags |= WindowFlag::resizable;
-            WindowSetResize(*this, { 230, 174 + 9 }, { 230 * 3, (274 + 9) * 3 });
+            WindowSetResize(*this, { kParkWindowWidth, 174 + 9 }, { kParkWindowWidth * 3, (274 + 9) * 3 });
             initViewport();
         }
 
@@ -642,7 +655,7 @@ namespace OpenRCT2::Ui::Windows
         void onResizeRating()
         {
             flags |= WindowFlag::resizable;
-            WindowSetResize(*this, { 268, 174 + 9 }, kMaxWindowSize);
+            WindowSetResize(*this, { kParkGraphMinWidth, 174 + 9 }, kMaxWindowSize);
         }
 
         void onUpdateRating()
@@ -711,7 +724,7 @@ namespace OpenRCT2::Ui::Windows
         void onResizeGuests()
         {
             flags |= WindowFlag::resizable;
-            WindowSetResize(*this, { 268, 174 + 9 }, kMaxWindowSize);
+            WindowSetResize(*this, { kParkGraphMinWidth, 174 + 9 }, kMaxWindowSize);
         }
 
         void onUpdateGuests()
@@ -790,7 +803,7 @@ namespace OpenRCT2::Ui::Windows
 #pragma region Price page
         void onResizePrice()
         {
-            WindowSetResize(*this, { 230, 124 }, { 230, 124 });
+            WindowSetResize(*this, { kParkWindowWidth, 124 }, { kParkWindowWidth, 124 });
         }
 
         void onMouseDownPrice(WidgetIndex widgetIndex)
@@ -893,7 +906,7 @@ namespace OpenRCT2::Ui::Windows
 #pragma region Stats page
         void onResizeStats()
         {
-            WindowSetResize(*this, { 230, 119 }, { 230, 119 });
+            WindowSetResize(*this, { kParkWindowWidth, kParkStatsHeight }, { kParkWindowWidth, kParkStatsHeight });
         }
 
         void onUpdateStats()
@@ -994,10 +1007,10 @@ namespace OpenRCT2::Ui::Windows
         {
 #ifndef DISABLE_TTF
             if (gCurrentTTFFontSet != nullptr)
-                WindowSetResize(*this, { 230, 270 }, { 230, 270 });
+                WindowSetResize(*this, { kParkWindowWidth, 270 }, { kParkWindowWidth, 270 });
             else
 #endif
-                WindowSetResize(*this, { 230, 226 }, { 230, 226 });
+                WindowSetResize(*this, { kParkWindowWidth, 226 }, { kParkWindowWidth, 226 });
         }
 
         void onUpdateObjective()
@@ -1042,6 +1055,8 @@ namespace OpenRCT2::Ui::Windows
             if (getGameState().park.flags.has(ParkFlag::scenarioCompleteNameInput))
             {
                 widgets[WIDX_ENTER_NAME].setVisible();
+                widgets[WIDX_ENTER_NAME].left = 7;
+                widgets[WIDX_ENTER_NAME].right = width - 7;
                 widgets[WIDX_ENTER_NAME].top = height - 19;
                 widgets[WIDX_ENTER_NAME].bottom = height - 6;
             }
@@ -1100,7 +1115,7 @@ namespace OpenRCT2::Ui::Windows
 #pragma region Awards page
         void onResizeAwards()
         {
-            WindowSetResize(*this, { 230, 182 }, { 230, 182 });
+            WindowSetResize(*this, { kParkWindowWidth, 182 }, { kParkWindowWidth, 182 });
         }
 
         void onUpdateAwards()
@@ -1282,7 +1297,7 @@ namespace OpenRCT2::Ui::Windows
             // TODO: get parkData from parameter (park id)
             auto& parkData = getGameState().park;
             wnd = windowMgr->Create<ParkWindow>(
-                WindowClass::parkInformation, { 230, 174 + 9 }, WindowFlag::higherContrastOnPress, parkData);
+                WindowClass::parkInformation, { kParkWindowWidth, 174 + 9 }, WindowFlag::higherContrastOnPress, parkData);
         }
 
         if (wnd != nullptr && page != WINDOW_PARK_PAGE_ENTRANCE)

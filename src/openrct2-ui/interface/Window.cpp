@@ -491,7 +491,13 @@ namespace OpenRCT2::Ui
         assert(end_tab_id < w->widgets.size());
 
         int32_t x = w->widgets[start_tab_id].left;
-        int32_t tab_width = w->widgets[start_tab_id].width() - 1;
+        if (Config::Get().interface.windowButtonsOnTheLeft && w->widgets.size() > 2
+            && w->widgets[2].type == WidgetType::closeBox)
+        {
+            x = std::max(x, w->widgets[2].right + 2);
+        }
+        const int32_t tabWidth = kTabSize.width - 1;
+        const int32_t tabHeight = kTabSize.height - 1;
 
         for (int32_t i = start_tab_id; i <= end_tab_id; i++)
         {
@@ -501,8 +507,9 @@ namespace OpenRCT2::Ui
             if (!widgetIsDisabled(*w, i))
             {
                 widget.left = x;
-                widget.right = x + tab_width;
-                x += tab_width + 1;
+                widget.right = x + tabWidth;
+                widget.bottom = widget.top + tabHeight;
+                x += tabWidth + 1;
             }
             else
             {

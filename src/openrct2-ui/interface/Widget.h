@@ -15,6 +15,10 @@
 #include <openrct2/interface/Widget.h>
 #include <openrct2/interface/WindowBase.h>
 
+#if defined(__APPLE__) && defined(__MACH__)
+    #include <TargetConditionals.h>
+#endif
+
 namespace OpenRCT2::Ui
 {
     ImageId getColourButtonImage(Drawing::Colour colour);
@@ -23,7 +27,11 @@ namespace OpenRCT2::Ui
     constexpr uint32_t kWidgetContentEmpty = 0xFFFFFFFF;
     constexpr auto kBarBlink = (1u << 31);
     constexpr uint8_t kScrollBarWidth = 10;
+#if defined(__APPLE__) && defined(__MACH__) && TARGET_OS_IOS
+    constexpr ScreenSize kTabSize = { 38, 36 };
+#else
     constexpr ScreenSize kTabSize = { 31, 27 };
+#endif
 
     constexpr const char* kBlackUpArrowString = u8"{BLACK}▲";
     constexpr const char* kBlackDownArrowString = u8"{BLACK}▼";

@@ -7,6 +7,7 @@
  * OpenRCT2 is licensed under the GNU General Public License version 3.
  *****************************************************************************/
 
+#include <algorithm>
 #include <cassert>
 #include <iterator>
 #include <limits>
@@ -39,6 +40,10 @@
 #include <openrct2/ui/WindowManager.h>
 #include <openrct2/windows/Intent.h>
 
+#if defined(__APPLE__) && defined(__MACH__)
+    #include <TargetConditionals.h>
+#endif
+
 using namespace OpenRCT2::Drawing;
 using namespace OpenRCT2::TrackMetadata;
 
@@ -60,6 +65,24 @@ namespace OpenRCT2::Ui::Windows
                                                 (kMinRowCount * kScrollItemSize) + kVerticalPadding };
     static constexpr ScreenSize kWindowMaxSize = { (kMaxColCount * kScrollItemSize) + kHorizontalPadding,
                                                    (kMaxRowCount * kScrollItemSize) + kVerticalPadding };
+
+    static int32_t GetMinColCount()
+    {
+#if defined(__APPLE__) && defined(__MACH__) && TARGET_OS_IOS
+        const int32_t available = std::max(0, ContextGetWidth() - kHorizontalPadding);
+        return std::clamp(available / kScrollItemSize, 2, kMinColCount);
+#else
+        return kMinColCount;
+#endif
+    }
+
+    static ScreenSize GetRideSelectMinSize()
+    {
+        return {
+            GetMinColCount() * kScrollItemSize + kHorizontalPadding,
+            kMinRowCount * kScrollItemSize + kVerticalPadding,
+        };
+    }
 
 #pragma region Ride type view order
 
@@ -413,6 +436,8 @@ namespace OpenRCT2::Ui::Windows
 
             widgets[WIDX_TAB_7].setHidden(gLegacyScene == LegacyScene::trackDesigner);
 
+            WindowAlignTabs(this, WIDX_TAB_1, WIDX_TAB_7);
+
             if (_currentTab == RESEARCH_TAB)
             {
                 WindowResearchDevelopmentPrepareDraw(this, WIDX_CURRENTLY_IN_DEVELOPMENT_GROUP);
@@ -421,8 +446,7 @@ namespace OpenRCT2::Ui::Windows
             const auto& ls = GetContext()->GetLocalisationService();
             auto string = ls.GetString(STR_GROUP_BY_TRACK_TYPE);
             auto strWidth = getStringWidth(string, FontStyle::medium);
-            auto localizedGroupByTrackTypeWidth = strWidth + 14;
-            widgets[WIDX_GROUP_BY_TRACK_TYPE].left = width - 8 - localizedGroupByTrackTypeWidth;
+            LayoutFilterRow(strWidth + 14);
         }
 
         void onDraw(RenderTarget& rt) override
@@ -829,7 +853,7 @@ namespace OpenRCT2::Ui::Windows
             widgets[WIDX_LAST_DEVELOPMENT_BUTTON].setVisible(isResearchTab);
             widgets[WIDX_RESEARCH_FUNDING_BUTTON].setVisible(isResearchTab && moneyEnabled);
 
-            auto newMinSize = !isResearchTab ? kWindowSize : ScreenSize{ 300, kWindowHeightResearch };
+            auto newMinSize = !isResearchTab ? GetRideSelectMinSize() : ScreenSize{ 300, kWindowHeightResearch };
             auto newMaxSize = !isResearchTab ? kWindowMaxSize : newMinSize;
 
             // Handle new window size
@@ -842,10 +866,43 @@ namespace OpenRCT2::Ui::Windows
             initScrollWidgets();
         }
 
+        void LayoutFilterRow(int32_t groupByWidth)
+        {
+            constexpr int32_t kClearButtonWidth = 70;
+            constexpr int32_t kEdgePadding = 8;
+            constexpr int32_t kGap = 4;
+            constexpr int32_t kMinFilterWidth = 80;
+
+            groupByWidth = std::clamp(groupByWidth, 14, GroupByTrackTypeWidth);
+            widgets[WIDX_GROUP_BY_TRACK_TYPE].right = width - kEdgePadding;
+            widgets[WIDX_GROUP_BY_TRACK_TYPE].left = widgets[WIDX_GROUP_BY_TRACK_TYPE].right - groupByWidth + 1;
+
+            widgets[WIDX_FILTER_CLEAR_BUTTON].right = widgets[WIDX_GROUP_BY_TRACK_TYPE].left - kGap;
+            widgets[WIDX_FILTER_CLEAR_BUTTON].left = widgets[WIDX_FILTER_CLEAR_BUTTON].right - kClearButtonWidth + 1;
+            widgets[WIDX_FILTER_TEXT_BOX].left = 4;
+            widgets[WIDX_FILTER_TEXT_BOX].right = widgets[WIDX_FILTER_CLEAR_BUTTON].left - kGap + 1;
+
+            if (widgets[WIDX_FILTER_TEXT_BOX].width() < kMinFilterWidth)
+            {
+                widgets[WIDX_FILTER_CLEAR_BUTTON].right = width - kEdgePadding;
+                widgets[WIDX_FILTER_CLEAR_BUTTON].left = widgets[WIDX_FILTER_CLEAR_BUTTON].right - kClearButtonWidth + 1;
+                widgets[WIDX_FILTER_TEXT_BOX].right = widgets[WIDX_FILTER_CLEAR_BUTTON].left - kGap + 1;
+            }
+        }
+
         void onResize() override
         {
-            widgets[WIDX_GROUP_BY_TRACK_TYPE].left = width - 8 - GroupByTrackTypeWidth;
-            widgets[WIDX_GROUP_BY_TRACK_TYPE].right = width - 8;
+#if defined(__APPLE__) && defined(__MACH__) && TARGET_OS_IOS
+            if (_currentTab != RESEARCH_TAB)
+            {
+                const auto minSize = GetRideSelectMinSize();
+                if (minWidth != minSize.width)
+                {
+                    WindowSetResize(*this, minSize, kWindowMaxSize);
+                }
+            }
+#endif
+            LayoutFilterRow(GroupByTrackTypeWidth);
             widgets[WIDX_RIDE_LIST].right = width - 3 - 1;
             widgets[WIDX_RIDE_LIST].bottom = height - 65;
         }
@@ -926,14 +983,14 @@ namespace OpenRCT2::Ui::Windows
                     ft = Formatter();
                     ft.Add<StringId>(rideEntry.naming.Name);
                     drawTextEllipsised(
-                        rt, screenPos + ScreenCoordsXY{ 0, 39 }, kWindowSize.width - 2, STR_NEW_RIDE_VEHICLE_NAME, ft);
+                        rt, screenPos + ScreenCoordsXY{ 0, 39 }, width - 2, STR_NEW_RIDE_VEHICLE_NAME, ft);
                 }
                 else
                 {
                     ft = Formatter();
                     ft.Add<const utf8*>(_vehicleAvailability.c_str());
                     drawTextEllipsised(
-                        rt, screenPos + ScreenCoordsXY{ 0, 39 }, kWindowSize.width - 2, STR_AVAILABLE_VEHICLES, ft);
+                        rt, screenPos + ScreenCoordsXY{ 0, 39 }, width - 2, STR_AVAILABLE_VEHICLES, ft);
                 }
             }
 
@@ -985,7 +1042,7 @@ namespace OpenRCT2::Ui::Windows
                 ft.Add<const char*>(authorsString.c_str());
 
                 drawTextEllipsised(
-                    rt, screenPos + ScreenCoordsXY{ textWidth, 0 }, kWindowSize.width - 2, STR_WINDOW_COLOUR_2_STRINGID, ft,
+                    rt, screenPos + ScreenCoordsXY{ textWidth, 0 }, width - 2, STR_WINDOW_COLOUR_2_STRINGID, ft,
                     { TextAlignment::right });
             }
         }
@@ -1071,7 +1128,7 @@ namespace OpenRCT2::Ui::Windows
         windowMgr->CloseByClass(WindowClass::trackDesignPlace);
 
         window = windowMgr->Create<NewRideWindow>(
-            WindowClass::constructRide, kWindowSize,
+            WindowClass::constructRide, GetRideSelectMinSize(),
             { WindowFlag::higherContrastOnPress, WindowFlag::autoPosition, WindowFlag::resizable });
         return window;
     }

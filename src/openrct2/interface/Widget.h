@@ -17,6 +17,10 @@
 
 #include <cstdint>
 
+#if defined(__APPLE__) && defined(__MACH__)
+    #include <TargetConditionals.h>
+#endif
+
 namespace OpenRCT2
 {
     using WidgetIndex = uint16_t;
@@ -212,13 +216,19 @@ namespace OpenRCT2
     };
 
     constexpr uint8_t kTitleHeightNormal = 14;
+#if defined(__APPLE__) && defined(__MACH__) && TARGET_OS_IOS
+    constexpr uint8_t kTitleHeightLarge = 32;
+    constexpr ScreenSize kCloseButtonSizeTouch = { 28, kTitleHeightLarge - 2 };
+    constexpr int32_t kScrollableRowHeight = 24;
+    constexpr uint8_t kListRowHeight = 24;
+#else
     constexpr uint8_t kTitleHeightLarge = 25;
-
-    constexpr ScreenSize kCloseButtonSize = { 11, kTitleHeightNormal - 2 };
     constexpr ScreenSize kCloseButtonSizeTouch = { 21, kTitleHeightLarge - 2 };
-
     constexpr int32_t kScrollableRowHeight = 12;
     constexpr uint8_t kListRowHeight = 12;
+#endif
+
+    constexpr ScreenSize kCloseButtonSize = { 11, kTitleHeightNormal - 2 };
     constexpr uint8_t kTableCellHeight = 12;
     constexpr uint8_t kButtonFaceHeight = 14;
     constexpr uint8_t kSpinnerHeight = 14;
