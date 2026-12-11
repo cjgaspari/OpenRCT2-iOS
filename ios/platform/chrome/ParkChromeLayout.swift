@@ -70,6 +70,12 @@ struct ChromeRegionLayout: Layout {
                 sizes[slot] = subview.sizeThatFits(.unspecified)
             }
         }
+        if let toolbar = bySlot[.toolbar],
+           let pane = ChromeRegionPlanner.innerToolbarFrame(
+               inputs, playbackWidth: sizes[.playback]?.width ?? 0, metrics) {
+            let ideal = toolbar.sizeThatFits(.unspecified)
+            sizes[.toolbar] = CGSize(width: min(ideal.width, pane.width), height: ideal.height)
+        }
         if let status = bySlot[.status] {
             let limit = ChromeRegionPlanner.statusWidthLimit(
                 inputs, playbackWidth: sizes[.playback]?.width ?? 0, metrics)
@@ -96,6 +102,8 @@ struct ChromeRegionLayout: Layout {
 final class ParkChromePassThroughView: UIView {
     var layoutContext: ParkChromeLayoutContext?
     var swapBottomControls: () -> Bool = { false }
+    /// Last hinge report (iOS 27.1+); nil when the device has no hinge.
+    private var hingeOpen: Bool?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -110,6 +118,25 @@ final class ParkChromePassThroughView: UIView {
             ) { (view: ParkChromePassThroughView, _) in
                 view.setNeedsLayout()
             }
+            // iPhone Duo: show the inner-display tool strip only while open.
+            addInteraction(UIHingeInteraction { [weak self] _, update in
+                guard let self else {
+                    return
+                }
+                let open: Bool?
+                switch update.hinge?.status {
+                case .partiallyOpen, .fullyOpen:
+                    open = true
+                case .closed:
+                    open = false
+                default:
+                    open = nil
+                }
+                if open != self.hingeOpen {
+                    self.hingeOpen = open
+                    self.setNeedsLayout()
+                }
+            })
         }
     }
 
@@ -153,6 +180,7 @@ final class ParkChromePassThroughView: UIView {
         inputs.horizontalSizeClass = traitCollection.horizontalSizeClass == .regular ? .regular : .compact
         inputs.verticalSizeClass = traitCollection.verticalSizeClass == .compact ? .compact : .regular
         inputs.swapBottomControls = swapBottomControls()
+        inputs.hingeOpen = hingeOpen
 
         if let window, let statusBar = window.windowScene?.statusBarManager?.statusBarFrame,
            !statusBar.isEmpty {

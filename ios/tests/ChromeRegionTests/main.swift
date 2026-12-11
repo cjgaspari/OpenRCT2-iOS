@@ -43,9 +43,10 @@ func run(_ name: String, _ inputs: ChromeRegionInputs, _ body: (ChromeAxes, Chro
     let placement = ChromeRegionPlanner.place(inputs, sizes: sizes(view: axes.view))
     let before = failures
     body(axes, placement)
-    let frames = ChromeSlot.allCases.map { slot -> String in
-        let f = placement.slots[slot]!.frame
-        return "\(slot.rawValue)=\(placement.slots[slot]!.region.rawValue)"
+    let frames = ChromeSlot.allCases.compactMap { slot -> String? in
+        guard let slotPlacement = placement.slots[slot] else { return nil }
+        let f = slotPlacement.frame
+        return "\(slot.rawValue)=\(slotPlacement.region.rawValue)"
             + "(\(Int(f.minX)),\(Int(f.minY)) \(Int(f.width))x\(Int(f.height)))"
     }
     print("\(failures == before ? "PASS" : "FAIL") \(name)")
@@ -180,6 +181,24 @@ run("iPhone Duo inner (open)", duoInner) { axes, p in
 // A wide status would cross the fold: it must be capped instead.
 let wideInner = ChromeRegionPlanner.place(duoInner, sizes: sizes(view: .vertical, statusWidth: 700))
 expect(wideInner.slots[.status]!.frame.maxX <= 494 - m.spacing, "wide status capped at the fold")
+
+// Inner-display tool strip: trailing pane only, clear of the fold and pause.
+var toolbarSizes = sizes(view: .vertical)
+toolbarSizes[.toolbar] = CGSize(width: 900, height: 60)
+let innerToolbar = ChromeRegionPlanner.place(duoInner, sizes: toolbarSizes)
+if let strip = innerToolbar.slots[.toolbar] {
+    expect(strip.region == .innerDisplayToolbar, "tool strip in the inner display toolbar")
+    expect(strip.frame.minX >= 506 + m.spacing, "tool strip right of the fold")
+    expect(strip.frame.maxX <= innerToolbar.slots[.playback]!.frame.minX - m.spacing, "tool strip before pause/speed")
+    expect(!strip.frame.intersects(innerToolbar.slots[.status]!.frame), "tool strip clear of status")
+} else {
+    expect(false, "tool strip placed on the open inner display")
+}
+var closedInner = duoInner
+closedInner.hingeOpen = false
+expect(ChromeRegionPlanner.place(closedInner, sizes: toolbarSizes).slots[.toolbar] == nil, "no tool strip when closed")
+expect(ChromeRegionPlanner.place(phonePortrait, sizes: toolbarSizes).slots[.toolbar] == nil, "no tool strip without a fold")
+print("PASS-CHECK inner tool strip: \(innerToolbar.slots[.toolbar].map { "\($0.frame)" } ?? "none")")
 
 // Swap preference (no rail): Build leading, View trailing; ignored on the rail.
 var swapped = phonePortrait

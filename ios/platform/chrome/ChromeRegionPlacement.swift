@@ -31,12 +31,14 @@ enum ChromeRegion: String, CaseIterable, Hashable {
     case innerDisplayToolbar
 }
 
-/// The four park chrome controls.
+/// The park chrome controls. `toolbar` is the Mac-style tool strip shown
+/// only on an open iPhone Duo inner display.
 enum ChromeSlot: String, CaseIterable, Hashable {
     case status
     case playback
     case view
     case build
+    case toolbar
 }
 
 enum ChromeSizeClass: Equatable {
@@ -88,6 +90,10 @@ struct ChromeRegionInputs: Equatable {
     var divisions: [CGRect] = []
     /// User preference: View and Build trade bottom edges.
     var swapBottomControls = false
+    /// Hinge state (iOS 27.1 `UIHingeInteraction`): true when open, false
+    /// when closed, nil on hardware without a hinge or earlier systems. A
+    /// closed hinge hides the inner-display toolbar even if a fold is reported.
+    var hingeOpen: Bool?
 }
 
 struct ChromeRegionMetrics: Equatable {
@@ -260,6 +266,29 @@ enum ChromeRegionPlanner {
         return max(metrics.minimumTarget, maxX - content.minX)
     }
 
+    /// The trailing pane of the inner-display toolbar, between the fold and
+    /// pause/speed, where the tool strip goes. Nil unless the inner display is
+    /// open and the pane fits at least one hit target.
+    static func innerToolbarFrame(
+        _ inputs: ChromeRegionInputs,
+        playbackWidth: CGFloat,
+        _ metrics: ChromeRegionMetrics = .standard
+    ) -> CGRect? {
+        guard inputs.hingeOpen != false, let division = verticalDivision(inputs, metrics) else {
+            return nil
+        }
+        let content = content(inputs, metrics)
+        var maxX = barsMaxX(inputs, metrics)
+        if trailingRail(inputs, metrics) == nil {
+            maxX -= playbackWidth + metrics.spacing
+        }
+        let minX = division.maxX + metrics.spacing
+        guard maxX - minX >= metrics.minimumTarget else {
+            return nil
+        }
+        return CGRect(x: minX, y: content.minY, width: maxX - minX, height: metrics.minimumTarget)
+    }
+
     /// Places measured controls. Missing sizes leave their slot out.
     static func place(
         _ inputs: ChromeRegionInputs,
@@ -319,13 +348,23 @@ enum ChromeRegionPlanner {
             }
         }
 
+        if let size = sizes[.toolbar],
+           let pane = innerToolbarFrame(inputs, playbackWidth: playbackSize.width, metrics) {
+            // Centre the strip in the trailing pane; it scrolls when wider.
+            let width = min(size.width, pane.width)
+            let y = content.minY + (max(rowHeight, size.height) - size.height) / 2
+            slots[.toolbar] = ChromeSlotPlacement(
+                region: .innerDisplayToolbar,
+                frame: CGRect(x: pane.midX - width / 2, y: y, width: width, height: size.height))
+        }
+
         for slot in ChromeSlot.allCases {
             guard var placement = slots[slot] else {
                 continue
             }
             placement.frame = displaced(
                 placement.frame,
-                topAnchored: slot == .status || slot == .playback,
+                topAnchored: slot == .status || slot == .playback || slot == .toolbar,
                 occlusions: inputs.occlusions,
                 metrics: metrics)
             slots[slot] = placement

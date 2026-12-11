@@ -24,10 +24,26 @@ Verification for every step:
 | 3. ChromeKit models, menu catalog, glass tokens, bridge set | B | `touch/chromekit` | merged (bridge rename left to step 2) | `Merge touch/chromekit` | headless; iOS sim build; sim verify iphone+ipad; Mac Glass launch (chrome attached) | glass look on iPhone/iPad/Mac |
 | 4. Shared scenario picker + load/save views | B | `touch/chromekit` | merged | `Merge touch/chromekit` | as step 3 | picker + load/save sheets on Duo (portrait/landscape), iPad, Mac panels |
 | 5. iPhone ParkChromeRootView + ChromeRegion layout | C | `touch/iphone-chrome-region` | merged | `Merge touch/iphone-chrome-region` | iOS sim build; headless; ChromeRegion self-check 169/169; sim verify iphone+ipad | Duo outer rail, Duo inner fold, iPad corners, pass-through, speed chip + Build tray morph feel |
-| 6. Mac toolbar to SwiftUI glass, labs to debug menu | A | `touch/mac-swiftui-toolbar` | part 1 merged (Develop menu, accessibility glass); shared clusters in progress | `Merge touch/mac-swiftui-toolbar` | Mac build; headless; Mac Glass launch | Develop menu shows only with Debugging tools on; Reduce Transparency look |
-| 7. Duo inner display via hinge | - | `touch/duo-inner-display` | not started | | | |
+| 6. Mac toolbar to SwiftUI glass, labs to debug menu | A | `touch/mac-swiftui-toolbar`, `touch/duo-inner-display` | merged | `Merge touch/mac-swiftui-toolbar`, `Merge touch/duo-inner-display` | Mac build; headless; Mac Glass launch | Develop menu shows only with Debugging tools on; Reduce Transparency look; toolbar groups look unchanged |
+| 7. Duo inner display via hinge | A | `touch/duo-inner-display` | merged | `Merge touch/duo-inner-display` | iOS sim build; headless; ChromeRegion self-check 175/175; sim verify iphone+ipad | open the Duo: tool strip right of the fold, hides when closed, scrolls when narrow |
 
 ## Notes
+
+### Steps 6 and 7 — shared toolbar group, Duo inner display
+
+- Mac toolbar: already SwiftUI glass in an `NSHostingView` (NSGlassEffectView
+  remains only for panels). Its group capsule is now ChromeKit
+  `ChromeToolbarGroup` (GlassEffectContainer + union + plate), also used by the
+  iPhone tool strip. Labs moved to a Develop menu (debugging tools only);
+  HUD glass drops tint/dimming under Reduce Transparency / Increase Contrast.
+- Duo inner display: `ParkChromePassThroughView` adds a `UIHingeInteraction`
+  (iOS 27.1); `ChromeRegionInputs.hingeOpen` feeds the planner. With a fold
+  and an open (or unknown) hinge, `ChromeRegionPlanner.innerToolbarFrame`
+  gives the trailing pane between the fold and pause/speed, and the new
+  `ChromeSlot.toolbar` holds `ChromeToolbarStrip` (Build, Park, Windows
+  groups from `ChromeMenuCatalog`, scrolls when narrow). Closed hinge or no
+  fold: no strip. SwiftUI `onHingeChange` exists too; the UIKit interaction
+  was used because all layout inputs are read in the UIKit host.
 
 ### Step 2 (Track A) — Mac on the shared router
 
