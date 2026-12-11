@@ -39,22 +39,17 @@ namespace OpenRCT2::Ui
         switch (cls)
         {
             case WindowClass::topToolbar:
-            case WindowClass::bottomToolbar:
+            case WindowClass::gameStatusBar:
+            case WindowClass::newsTicker: // Was part of the bottom toolbar before 0.5.8.
             case WindowClass::parkInfoPanel:
             case WindowClass::dateInfoPanel:
+            // Upstream 0.5.8 split the editor bottom toolbar into these two.
+            case WindowClass::editorStepController:
+            case WindowClass::editorStatusLine:
                 return true;
             default:
                 return false;
         }
-    }
-
-    bool IsWindowViewSuppressed(WindowView view)
-    {
-        if (ShouldCreateDesktopChromeWindows())
-        {
-            return false;
-        }
-        return view == WindowView::editorBottomToolbar;
     }
 
     std::optional<ScreenCoordsXY> GetPlatformAutoPosition(ScreenSize screenSize, ScreenSize windowSize)

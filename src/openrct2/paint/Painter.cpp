@@ -16,6 +16,8 @@
 #include "../drawing/Drawing.String.h"
 #include "../drawing/Drawing.h"
 #include "../drawing/IDrawingEngine.h"
+#include "../drawing/NewDrawing.h"
+#include "../drawing/Palette.h"
 #include "../drawing/PickupPeep.h"
 #include "../drawing/Text.h"
 #include "../interface/Viewport.h"
@@ -154,7 +156,7 @@ void Painter::MeasureFPS()
     _lastSecond = currentTime;
 }
 
-PaintSession* Painter::CreateSession(RenderTarget& rt, uint32_t viewFlags, uint8_t rotation)
+PaintSession* Painter::CreateSession(RenderTarget& rt, ViewportFlags viewFlags, uint8_t rotation)
 {
     PROFILED_FUNCTION();
 
@@ -167,11 +169,21 @@ PaintSession* Painter::CreateSession(RenderTarget& rt, uint32_t viewFlags, uint8
 
         // Shrink by one.
         _freePaintSessions.pop_back();
+
+        // Only the quadrants it used last time can be set: clearing all of them (8 KB) for every
+        // session, one per viewport column and per mouse pick, adds up on a slow machine.
+        if (session->QuadrantBackIndex <= session->QuadrantFrontIndex)
+        {
+            std::fill(
+                std::begin(session->Quadrants) + session->QuadrantBackIndex,
+                std::begin(session->Quadrants) + session->QuadrantFrontIndex + 1, nullptr);
+        }
     }
     else
     {
         // Create new one in pool.
         session = &_paintSessionPool.emplace_back();
+        std::fill(std::begin(session->Quadrants), std::end(session->Quadrants), nullptr);
     }
 
     session->rt = rt;
@@ -181,7 +193,6 @@ PaintSession* Painter::CreateSession(RenderTarget& rt, uint32_t viewFlags, uint8
     session->Flags = 0;
     session->CurrentRotation = rotation;
 
-    std::fill(std::begin(session->Quadrants), std::end(session->Quadrants), nullptr);
     session->PaintHead = nullptr;
     session->LastPS = nullptr;
     session->LastAttachedPS = nullptr;

@@ -34,10 +34,7 @@ namespace OpenRCT2::Ui
 {
     namespace
     {
-        constexpr uint32_t kHeightMarkFlags = OpenRCT2::VIEWPORT_FLAG_LAND_HEIGHTS | OpenRCT2::VIEWPORT_FLAG_TRACK_HEIGHTS
-            | OpenRCT2::VIEWPORT_FLAG_PATH_HEIGHTS;
-
-        void ApplyViewportFlag(uint32_t flag, int32_t extra, bool switchOnClearsFlag)
+        void ApplyViewportFlag(ViewportFlag flag, int32_t extra, bool switchOnClearsFlag)
         {
             auto* w = WindowGetMain();
             if (w == nullptr || w->viewport == nullptr)
@@ -45,28 +42,18 @@ namespace OpenRCT2::Ui
                 return;
             }
 
+            auto& flags = w->viewport->flags;
             if (extra < 0)
             {
-                w->viewport->flags ^= flag;
+                flags.flip(flag);
             }
             else if (switchOnClearsFlag)
             {
-                if (extra != 0)
-                {
-                    w->viewport->flags &= ~flag;
-                }
-                else
-                {
-                    w->viewport->flags |= flag;
-                }
-            }
-            else if (extra != 0)
-            {
-                w->viewport->flags |= flag;
+                flags.set(flag, extra == 0);
             }
             else
             {
-                w->viewport->flags &= ~flag;
+                flags.set(flag, extra != 0);
             }
             w->invalidate();
         }
@@ -79,24 +66,23 @@ namespace OpenRCT2::Ui
                 return;
             }
 
+            auto& flags = w->viewport->flags;
+            bool on;
             if (extra < 0)
             {
-                if ((w->viewport->flags & kHeightMarkFlags) != 0)
-                {
-                    w->viewport->flags &= ~kHeightMarkFlags;
-                }
-                else
-                {
-                    w->viewport->flags |= kHeightMarkFlags;
-                }
-            }
-            else if (extra != 0)
-            {
-                w->viewport->flags |= kHeightMarkFlags;
+                on = !flags.hasAny(ViewportFlag::landHeights, ViewportFlag::trackHeights, ViewportFlag::pathHeights);
             }
             else
             {
-                w->viewport->flags &= ~kHeightMarkFlags;
+                on = extra != 0;
+            }
+            if (on)
+            {
+                flags.set(ViewportFlag::landHeights, ViewportFlag::trackHeights, ViewportFlag::pathHeights);
+            }
+            else
+            {
+                flags.unset(ViewportFlag::landHeights, ViewportFlag::trackHeights, ViewportFlag::pathHeights);
             }
             w->invalidate();
         }
@@ -354,22 +340,22 @@ namespace OpenRCT2::Ui
                 ViewportRotateAll(1);
                 break;
             case kNativeChromeViewUnderground:
-                ApplyViewportFlag(VIEWPORT_FLAG_UNDERGROUND_INSIDE, extra, false);
+                ApplyViewportFlag(ViewportFlag::undergroundInside, extra, false);
                 break;
             case kNativeChromeViewSeeThroughRides:
-                ApplyViewportFlag(VIEWPORT_FLAG_HIDE_RIDES, extra, false);
+                ApplyViewportFlag(ViewportFlag::hideRides, extra, false);
                 break;
             case kNativeChromeViewSeeThroughScenery:
-                ApplyViewportFlag(VIEWPORT_FLAG_HIDE_SCENERY, extra, false);
+                ApplyViewportFlag(ViewportFlag::hideScenery, extra, false);
                 break;
             case kNativeChromeViewGuests:
-                ApplyViewportFlag(VIEWPORT_FLAG_HIDE_GUESTS, extra, true);
+                ApplyViewportFlag(ViewportFlag::hideGuests, extra, true);
                 break;
             case kNativeChromeViewStaff:
-                ApplyViewportFlag(VIEWPORT_FLAG_HIDE_STAFF, extra, true);
+                ApplyViewportFlag(ViewportFlag::hideStaff, extra, true);
                 break;
             case kNativeChromeViewPathIssues:
-                ApplyViewportFlag(VIEWPORT_FLAG_HIGHLIGHT_PATH_ISSUES, extra, false);
+                ApplyViewportFlag(ViewportFlag::highlightPathIssues, extra, false);
                 break;
             case kNativeChromeViewHeightMarks:
                 ApplyHeightMarks(extra);

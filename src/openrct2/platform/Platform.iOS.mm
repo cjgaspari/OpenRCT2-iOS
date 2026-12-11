@@ -19,6 +19,7 @@
 
     #include <CoreText/CoreText.h>
     #include <Foundation/Foundation.h>
+    #include <cstring>
     #include <mach-o/dyld.h>
     #include <vector>
 
@@ -85,9 +86,15 @@ namespace OpenRCT2::Platform
             }
         }
 
-        char path[MAX_PATH];
-        uint32_t size = sizeof(path);
-        return _NSGetExecutablePath(path, &size) == 0 ? std::string(path) : std::string();
+        uint32_t size = 0;
+        _NSGetExecutablePath(nullptr, &size);
+        std::string path(size, '\0');
+        if (_NSGetExecutablePath(path.data(), &size) != 0)
+        {
+            return std::string();
+        }
+        path.resize(std::strlen(path.c_str()));
+        return path;
     }
 
     u8string StrDecompToPrecomp(u8string_view input)
