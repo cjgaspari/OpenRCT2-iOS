@@ -102,9 +102,6 @@ bool OpenRCT2MacNativeDebugPaintPresent(void)
 {
     if (!OpenRCT2MacUINativeEnabled("debugPaint"))
         return false;
-    // Offer labs alongside Debug Paint for live retests.
-    OpenRCT2MacNativeGlassStyleLabPresent();
-    OpenRCT2MacNativeUILabPresent();
     return OpenRCT2MacNativeDebugPaintShow();
 }
 
