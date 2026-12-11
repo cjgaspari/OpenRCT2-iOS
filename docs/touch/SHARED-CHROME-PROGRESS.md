@@ -22,7 +22,7 @@ Verification for every step:
 | 1. Shared action core (C++), iOS on it | A | `touch/chrome-core` | in progress | | | |
 | 2. Mac on the router, drop WIDX/DDIDX replay | A | `touch/mac-router` | not started | | | |
 | 3. ChromeKit models, menu catalog, glass tokens, bridge set | B | `touch/chromekit` | ready for merge (bridge rename left to Track A) | | | |
-| 4. Shared scenario picker + load/save views | B | `touch/shared-browsers` | not started | | | |
+| 4. Shared scenario picker + load/save views | B | `touch/chromekit` | ready for merge | | | |
 | 5. iPhone ParkChromeRootView + ChromeRegion layout | - | `touch/iphone-chrome-region` | not started | | | |
 | 6. Mac toolbar to SwiftUI glass, labs to debug menu | - | `touch/mac-swiftui-toolbar` | not started | | | |
 | 7. Duo inner display via hinge | - | `touch/duo-inner-display` | not started | | | |
@@ -82,3 +82,41 @@ supports, the three separate height-mark toggles, screenshots, object
 selection, inventions, scenario options, sandbox/clearance/support cheats,
 console, debug paint, multiplayer, chat, close window(s), keyboard shortcuts,
 new game, exit) need codes in the shared C++ `ChromeAction` enum first.
+
+### Step 4 (Track B) — shared scenario picker and load/save browsers
+
+Done on the same branch (`touch/chromekit`) right after step 3.
+
+- New ChromeKit views, based on the Mac `MacTitleBrowsers.swift` design:
+  `ScenarioPickerBrowser` (source selector — segmented when it fits, else a
+  pull-down — scenario list with category headers, detail pane with preview,
+  description/objective, and a pinned Start button) and `LoadSaveBrowser`
+  (file list, name field when saving, footer with count, optional Refresh,
+  Load/Save), plus `ChromeBrowserStyle.swift` (platform metrics, label
+  colours, plate/list/row helpers). Lists and rows use plain backgrounds and
+  the shared rounded selection fill; glass only on the footer/Start buttons.
+  The Mac keeps its token text plate under lists (`#if os(macOS)`).
+- iOS: `ScenarioPickerView.swift` and `LoadSaveView.swift` deleted; the
+  inert sheet anchors (`ScenarioPickerRootView`, `LoadSaveRootView`) now live
+  in `ParkChromeRootView.swift` and present the shared views as
+  medium/large page sheets. Touch keeps 52 pt rows, Dynamic Type, large
+  primary buttons, tap-to-load / tap-to-overwrite (no hover or double-click),
+  and pushes the scenario detail as a page below 680 pt width (iPhone
+  portrait). The JSON data path is unchanged: the models still decode the
+  same `NativeScenarioPicker.iOS.mm` / `NativeLoadSave.iOS.mm` snapshots.
+- Mac: also on the shared views, with no C++ change. `MacTitleBrowsers.swift`
+  now adapts the pull-style C API into the shared models (scenario ids = row
+  indices of the active tab, rebuilt on `scenarioSource`; file ids = save
+  indices) and handles the model's `ChromeAction` codes in Swift. The Style
+  Lab knobs reach the shared views through `MacGlassTokensScope`
+  (`\.chromeGlassBase`). New on the Mac: an overwrite confirmation when saving
+  over an existing park.
+- Model additions: `present(snapshot:)`, `updateScenarios(_:)`,
+  `updateFiles(_:)`, `onRefresh`/`refresh()`; `selectSource` queues before
+  picking the preferred scenario so a host can load the source synchronously.
+- Net (step 4 code commit): about -1149/+1012 lines (-137) across iOS, Mac,
+  and ChromeKit.
+
+Lead visual checks: scenario picker and load/save sheets on iPhone Duo
+(portrait and landscape) and iPad (column layout); Mac Select Scenario, Load
+Saved Game, and Save Game panels (layout, preview, Style Lab ⌥⌘G still live).
