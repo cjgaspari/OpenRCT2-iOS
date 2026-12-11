@@ -87,7 +87,7 @@ final class MacPanelPresenter: ChromePanelPresenting {
             return Layout(size: NSSize(width: 440, height: 380), glassHost: true, minSize: NSSize(width: 360, height: 260))
         case .about:
             return Layout(
-                size: NSSize(width: 420, height: 280), glassHost: true, minSize: NSSize(width: 360, height: 220),
+                size: NSSize(width: 420, height: 320), glassHost: true, minSize: NSSize(width: 360, height: 260),
                 resizable: false)
         case .objectLoadError: return Layout(size: NSSize(width: 480, height: 360), rebuildsWhenOpen: true)
         case .shortcutKeys: return Layout(size: NSSize(width: 520, height: 360))
