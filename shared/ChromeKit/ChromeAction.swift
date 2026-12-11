@@ -56,7 +56,68 @@ enum ChromeAction: Int32 {
     case loadSaveCommit = 42
     case loadGame = 43
 
+    // File, playback and camera commands used by the Mac menus and toolbar.
+    case newGame = 44
+    case loadGamePrompt = 45
+    case saveGame = 46
+    case screenshot = 47
+    case giantScreenshot = 48
+    case fileBugReport = 49
+    case exitGame = 50
+    case toggleMute = 51
+    case rotateCCW = 52
+
+    // View toggles beyond the touch set (extra: -1 toggles, 0 off, 1 on).
+    case viewTransparentWater = 53
+    case viewHideBase = 54
+    case viewHideVertical = 55
+    case viewHideVehicles = 56
+    case viewHideVegetation = 57
+    case viewHidePaths = 58
+    case viewHideSupports = 59
+    case viewLandHeights = 60
+    case viewTrackHeights = 61
+    case viewPathHeights = 62
+    case viewClipToggle = 63
+    case mapGenerator = 64
+
+    // Multiplayer and debug.
+    case network = 65 // extra 1 reconnects, otherwise opens the window
+    case chat = 66
+    case console = 67
+    case debugPaint = 68
+    case serverList = 69
+
+    // Cheats menu.
+    case objectSelection = 70
+    case inventionList = 71
+    case scenarioOptions = 72
+    case cheatSandboxMode = 73
+    case cheatDisableClearance = 74
+    case cheatDisableSupportLimits = 75
+
+    // Title and window management.
+    case titleTools = 76 // extra: 0 editor, 1 convert save, 2 track designer, 3 track manager, 4 user folder
+    case closeTopWindow = 77
+    case closeAllWindows = 78
+    case keyboardShortcuts = 79
+
+    // News toast.
+    case newsSubject = 80
+    case newsLocate = 81
+
     static let extraXor: Int32 = -1
+}
+
+/// One action plus its extra argument, as sent across the C bridge.
+struct ChromeCommand: Equatable {
+    let action: ChromeAction
+    var extra: Int32 = 0
+
+    init(_ action: ChromeAction, extra: Int32 = 0) {
+        self.action = action
+        self.extra = extra
+    }
 }
 
 /// Viewport flag bits mirrored from upstream `VIEWPORT_FLAG_*`.

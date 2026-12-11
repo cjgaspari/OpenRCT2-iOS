@@ -61,12 +61,17 @@ namespace OpenRCT2::Ui::Chrome
     ParkStateSnapshot CaptureParkStateSnapshot(bool platformModalOpen)
     {
         ParkStateSnapshot snapshot{};
-        snapshot.Open = ChromeParkIsOpen(platformModalOpen) ? 1 : 0;
-        if (snapshot.Open == 0)
+        if (!ChromeParkIsOpen(platformModalOpen))
         {
             return snapshot;
         }
+        return ReadParkState();
+    }
 
+    ParkStateSnapshot ReadParkState()
+    {
+        ParkStateSnapshot snapshot{};
+        snapshot.Open = 1;
         snapshot.Paused = GameIsPaused() ? 1 : 0;
         snapshot.PausedByUser = (gGamePaused & GAME_PAUSED_NORMAL) != 0 ? 1 : 0;
         snapshot.Speed = gGameSpeed;

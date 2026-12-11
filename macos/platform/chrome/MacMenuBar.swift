@@ -4,24 +4,17 @@
  * OpenRCT2 Touch is licensed under the GNU General Public License version 3.
  *
  * First-class macOS menu bar — File / Edit / View / Window / Help.
- * Mirrors existing in-game NSMenu items (same WIDX + dropdown indices) so
- * toolbar pop-ups stay unchanged; menu bar is an additional surface.
+ * Shares its File / View / Cheats / Debug / Network rows with the toolbar
+ * pop-ups (`MacChromeMenus`); every item sends a shared `ChromeCommand`.
  *****************************************************************************/
 
 import AppKit
-
-/// Extra codes outside WIDX_* for Edit / Help menu actions.
-enum MacChromeMenuAction: Int32 {
-    case closeTop = 10020
-    case closeAll = 10021
-    case keyboardShortcuts = 10022
-}
 
 @MainActor
 enum MacMenuBar {
     private static var installed = false
     private static var enabled = true
-    private static var actionHandler: ((Int32, Int32) -> Void)?
+    private static var actionHandler: ((ChromeCommand) -> Void)?
     private static var savedMainMenu: NSMenu?
 
     static func setEnabled(_ enabled: Bool) {
@@ -39,15 +32,9 @@ enum MacMenuBar {
         }
     }
 
-    static func install(actionHandler: @escaping (Int32, Int32) -> Void) {
+    static func install(actionHandler: @escaping (ChromeCommand) -> Void) {
         Self.actionHandler = actionHandler
-        MenuBarTarget.shared.handler = { widx, extra in
-            if widx == MacToolbarWIDX.fileMenu.rawValue, extra == 9 {
-                MacAboutPanel.show()
-                return
-            }
-            actionHandler(widx, extra)
-        }
+        MenuBarTarget.shared.handler = actionHandler
 
         if NSApp.activationPolicy() != .regular {
             NSApp.setActivationPolicy(.regular)
@@ -61,9 +48,9 @@ enum MacMenuBar {
         let appMenu = NSMenu()
         appItem.submenu = appMenu
 
-        appMenu.addItem(command("About OpenRCT2", widx: .fileMenu, extra: 9))
+        appMenu.addItem(command("About OpenRCT2", ChromeCommand(.about)))
         appMenu.addItem(.separator())
-        let settings = command("Settings…", widx: .fileMenu, extra: 12)
+        let settings = command("Settings…", ChromeCommand(.options))
         settings.keyEquivalent = ","
         settings.keyEquivalentModifierMask = [.command]
         appMenu.addItem(settings)
@@ -88,7 +75,7 @@ enum MacMenuBar {
         showAll.target = NSApp
         appMenu.addItem(showAll)
         appMenu.addItem(.separator())
-        let quit = command("Quit OpenRCT2", widx: .fileMenu, extra: 15)
+        let quit = command("Quit OpenRCT2", ChromeCommand(.exitGame))
         quit.keyEquivalent = "q"
         quit.keyEquivalentModifierMask = [.command]
         appMenu.addItem(quit)
@@ -126,16 +113,10 @@ enum MacMenuBar {
         }
     }
 
-    static func ensureInstalled(actionHandler: @escaping (Int32, Int32) -> Void) {
+    static func ensureInstalled(actionHandler: @escaping (ChromeCommand) -> Void) {
         if installed {
             Self.actionHandler = actionHandler
-            MenuBarTarget.shared.handler = { widx, extra in
-                if widx == MacToolbarWIDX.fileMenu.rawValue, extra == 9 {
-                    MacAboutPanel.show()
-                    return
-                }
-                actionHandler(widx, extra)
-            }
+            MenuBarTarget.shared.handler = actionHandler
             return
         }
         install(actionHandler: actionHandler)
@@ -144,118 +125,62 @@ enum MacMenuBar {
     // MARK: - Menus
 
     private static func fileItems() -> [NSMenuItem] {
-        var items: [NSMenuItem] = []
-        items.append(command("New Game", widx: .fileMenu, extra: 0, key: "n"))
-        items.append(command("Load Game…", widx: .fileMenu, extra: 1, key: "o"))
-        items.append(.separator())
-        items.append(command("Save Game", widx: .fileMenu, extra: 3, key: "s"))
-        items.append(command("Save Game As…", widx: .fileMenu, extra: 4, key: "s", flags: [.command, .shift]))
-        items.append(.separator())
-        // Engine defaults: CTRL+S screenshot / CTRL+SHIFT+S giant → ⌃S / ⇧⌃S
-        // (⌘S reserved for Save above — first-class macOS File menu).
-        items.append(command("Screenshot", widx: .fileMenu, extra: 6, key: "s", flags: [.control]))
-        items.append(command("Giant Screenshot", widx: .fileMenu, extra: 7, key: "s", flags: [.control, .shift]))
+        var items = entries(MacChromeMenus.file)
         items.append(.separator())
         items.append(contentsOf: toolbarIconsItems())
         items.append(.separator())
-        items.append(command("Quit to Menu", widx: .fileMenu, extra: 14))
+        items.append(command("Quit to Menu", ChromeCommand(.quitToMenu)))
         return items
     }
 
     private static func editItems() -> [NSMenuItem] {
         [
-            command("Close Window", code: MacChromeMenuAction.closeTop.rawValue, key: "w"),
-            command("Close All Windows", code: MacChromeMenuAction.closeAll.rawValue, key: "w", flags: [.command, .shift]),
+            command("Close Window", ChromeCommand(.closeTopWindow), key: "w"),
+            command("Close All Windows", ChromeCommand(.closeAllWindows), key: "w", flags: [.command, .shift]),
             .separator(),
-            command("Keyboard Shortcuts…", code: MacChromeMenuAction.keyboardShortcuts.rawValue, key: "/", flags: [.command, .shift]),
+            command("Keyboard Shortcuts…", ChromeCommand(.keyboardShortcuts), key: "/", flags: [.command, .shift]),
         ]
     }
 
     private static func viewItems() -> [NSMenuItem] {
         var items: [NSMenuItem] = []
-        items.append(command("Pause", widx: .pause, extra: 0))
-        items.append(submenuItem("Game Speed", children: [
-            command("Normal Speed", widx: .fastForward, extra: 0),
-            command("Quick Speed", widx: .fastForward, extra: 1),
-            command("Fast Speed", widx: .fastForward, extra: 2),
-            command("Turbo Speed", widx: .fastForward, extra: 3),
-            .separator(),
-            command("Hyper Speed", widx: .fastForward, extra: 5),
-        ]))
-        items.append(command("Mute", widx: .mute, extra: 0))
+        items.append(command("Pause", ChromeCommand(.pause)))
+        items.append(submenuItem("Game Speed", children: entries(MacChromeMenus.speed)))
+        items.append(command("Mute", ChromeCommand(.toggleMute)))
         items.append(.separator())
-        items.append(command("Zoom In", widx: .zoomIn, extra: 0, key: "=", flags: [.command]))
-        items.append(command("Zoom Out", widx: .zoomOut, extra: 0, key: "-", flags: [.command]))
-        items.append(command("Rotate Clockwise", widx: .rotateClockwise, extra: 0))
-        items.append(command("Rotate Anti-Clockwise", widx: .rotateAntiClockwise, extra: 0))
+        items.append(command("Zoom In", ChromeCommand(.zoomIn), key: "="))
+        items.append(command("Zoom Out", ChromeCommand(.zoomOut), key: "-"))
+        items.append(command("Rotate Clockwise", ChromeCommand(.rotateCW)))
+        items.append(command("Rotate Anti-Clockwise", ChromeCommand(.rotateCCW)))
         items.append(.separator())
-        // ViewMenuDdidx — same indices as toolbar View pop-up
-        items.append(command("Underground View", widx: .viewMenu, extra: 0, key: "1", flags: [.command]))
-        items.append(command("Transparent Water", widx: .viewMenu, extra: 1, key: "2", flags: [.command]))
-        items.append(command("Remove Base Land", widx: .viewMenu, extra: 2))
-        items.append(command("Remove Vertical Faces", widx: .viewMenu, extra: 3))
-        items.append(.separator())
-        items.append(command("See-through Rides", widx: .viewMenu, extra: 5, key: "3", flags: [.command]))
-        items.append(command("See-through Vehicles", widx: .viewMenu, extra: 6))
-        items.append(command("See-through Vegetation", widx: .viewMenu, extra: 7))
-        items.append(command("See-through Scenery", widx: .viewMenu, extra: 8, key: "4", flags: [.command]))
-        items.append(command("See-through Paths", widx: .viewMenu, extra: 9))
-        items.append(command("See-through Supports", widx: .viewMenu, extra: 10, key: "5", flags: [.command]))
-        items.append(command("See-through Guests", widx: .viewMenu, extra: 11, key: "6", flags: [.command]))
-        items.append(command("See-through Staff", widx: .viewMenu, extra: 12))
-        items.append(.separator())
-        items.append(command("Height Marks on Land", widx: .viewMenu, extra: 14, key: "8", flags: [.command]))
-        items.append(command("Height Marks on Tracks", widx: .viewMenu, extra: 15, key: "9", flags: [.command]))
-        items.append(command("Height Marks on Paths", widx: .viewMenu, extra: 16, key: "0", flags: [.command]))
-        items.append(.separator())
-        items.append(command("View Clipping…", widx: .viewMenu, extra: 18))
-        items.append(command("Highlight Path Issues", widx: .viewMenu, extra: 19))
-        items.append(.separator())
-        items.append(command("Transparency Options…", widx: .viewMenu, extra: 21, key: "t"))
+        items.append(contentsOf: entries(MacChromeMenus.viewToggles))
         return items
     }
 
     private static func windowItems() -> [NSMenuItem] {
-        var items: [NSMenuItem] = []
+        var items: [NSMenuItem] = entries(MacChromeMenus.map)
         // ⌘M reserved for standard Minimize below (macOS).
-        items.append(command("Show Map", widx: .map, extra: 0))
-        items.append(command("Extra Viewport", widx: .map, extra: 1))
         items.append(.separator())
-        items.append(command("Finances", widx: .finances, extra: 0, key: "f"))
-        items.append(command("Research", widx: .research, extra: 0, key: "d"))
-        items.append(command("Rides", widx: .rides, extra: 0, key: "r"))
-        items.append(command("Park Information", widx: .park, extra: 0, key: "p"))
-        items.append(command("Staff", widx: .staff, extra: 0, key: "s", flags: [.command, .option]))
-        items.append(command("Guests", widx: .guests, extra: 0, key: "g"))
-        items.append(command("Recent Messages", widx: .news, extra: 0, key: "m", flags: [.command, .option]))
+        items.append(command("Finances", ChromeCommand(.finances), key: "f"))
+        items.append(command("Research", ChromeCommand(.research), key: "d"))
+        items.append(command("Rides", ChromeCommand(.rideList), key: "r"))
+        items.append(command("Park Information", ChromeCommand(.parkInformation), key: "p"))
+        items.append(command("Staff", ChromeCommand(.staffList), key: "s", flags: [.command, .option]))
+        items.append(command("Guests", ChromeCommand(.guestList), key: "g"))
+        items.append(command("Recent Messages", ChromeCommand(.recentNews), key: "m", flags: [.command, .option]))
         items.append(.separator())
         items.append(submenuItem("Tools", children: [
-            command("Clear Scenery", widx: .clearScenery, extra: 0),
-            command("Adjust Land", widx: .land, extra: 0),
-            command("Adjust Water", widx: .water, extra: 0),
-            command("Place Scenery", widx: .scenery, extra: 0),
-            command("Build Footpath", widx: .path, extra: 0),
-            command("Build Ride", widx: .constructRide, extra: 0),
+            command("Clear Scenery", ChromeCommand(.clearScenery)),
+            command("Adjust Land", ChromeCommand(.land)),
+            command("Adjust Water", ChromeCommand(.water)),
+            command("Place Scenery", ChromeCommand(.scenery)),
+            command("Build Footpath", ChromeCommand(.footpath)),
+            command("Build Ride", ChromeCommand(.constructRide)),
         ]))
-        items.append(submenuItem("Cheats", children: [
-            command("Cheats…", widx: .cheats, extra: 0, key: "c", flags: [.command, .option]),
-            command("Tile Inspector…", widx: .cheats, extra: 1),
-            command("Object Selection…", widx: .cheats, extra: 2),
-            command("Inventions List…", widx: .cheats, extra: 3),
-            command("Scenario Options…", widx: .cheats, extra: 4),
-            .separator(),
-            command("Enable Sandbox Mode", widx: .cheats, extra: 6),
-            command("Disable Clearance Checks", widx: .cheats, extra: 7),
-            command("Disable Support Limits", widx: .cheats, extra: 8),
-        ]))
-        items.append(submenuItem("Debug", children: [
-            command("Console", widx: .debug, extra: 0),
-            command("Debug Paint", widx: .debug, extra: 1),
-        ]))
-        items.append(submenuItem("Network", children: [
-            command("Multiplayer…", widx: .network, extra: 0),
-            command("Reconnect", widx: .network, extra: 1),
-            command("Chat", widx: .chat, extra: 0),
+        items.append(submenuItem("Cheats", children: entries(MacChromeMenus.cheats)))
+        items.append(submenuItem("Debug", children: entries(MacChromeMenus.debug)))
+        items.append(submenuItem("Network", children: entries(MacChromeMenus.network) + [
+            command("Chat", ChromeCommand(.chat)),
         ]))
         items.append(.separator())
         let minimize = NSMenuItem(title: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
@@ -266,10 +191,21 @@ enum MacMenuBar {
 
     private static func helpItems() -> [NSMenuItem] {
         [
-            command("Keyboard Shortcuts…", code: MacChromeMenuAction.keyboardShortcuts.rawValue, key: "/", flags: [.command, .shift]),
+            command("Keyboard Shortcuts…", ChromeCommand(.keyboardShortcuts), key: "/", flags: [.command, .shift]),
             .separator(),
-            command("File Bug on GitHub", widx: .fileMenu, extra: 10),
+            command("File Bug on GitHub", ChromeCommand(.fileBugReport)),
         ]
+    }
+
+    private static func entries(_ list: [MacMenuEntry]) -> [NSMenuItem] {
+        list.map { entry in
+            switch entry {
+            case .separator:
+                return .separator()
+            case let .command(title, cmd, key, flags):
+                return command(title, cmd, key: key, flags: flags)
+            }
+        }
     }
 
     private static func toolbarIconsItems() -> [NSMenuItem] {
@@ -311,25 +247,14 @@ enum MacMenuBar {
 
     private static func command(
         _ title: String,
-        widx: MacToolbarWIDX,
-        extra: Int32,
-        key: String = "",
-        flags: NSEvent.ModifierFlags = [.command]
-    ) -> NSMenuItem {
-        command(title, code: widx.rawValue, extra: extra, key: key, flags: flags)
-    }
-
-    private static func command(
-        _ title: String,
-        code: Int32,
-        extra: Int32 = 0,
+        _ cmd: ChromeCommand,
         key: String = "",
         flags: NSEvent.ModifierFlags = [.command]
     ) -> NSMenuItem {
         let item = NSMenuItem(title: title, action: #selector(MenuBarTarget.invoke(_:)), keyEquivalent: key)
         item.target = MenuBarTarget.shared
         item.isEnabled = true
-        item.representedObject = MenuBarCommand(code: code, extra: extra)
+        item.representedObject = cmd
         if !key.isEmpty {
             item.keyEquivalentModifierMask = flags
         }
@@ -337,19 +262,14 @@ enum MacMenuBar {
     }
 }
 
-struct MenuBarCommand {
-    let code: Int32
-    let extra: Int32
-}
-
 @MainActor
 final class MenuBarTarget: NSObject {
     static let shared = MenuBarTarget()
-    var handler: ((Int32, Int32) -> Void)?
+    var handler: ((ChromeCommand) -> Void)?
 
     @objc func invoke(_ sender: NSMenuItem) {
-        guard let cmd = sender.representedObject as? MenuBarCommand else { return }
-        handler?(cmd.code, cmd.extra)
+        guard let cmd = sender.representedObject as? ChromeCommand else { return }
+        handler?(cmd)
     }
 }
 
@@ -363,10 +283,9 @@ final class ViewMenuBarDelegate: NSObject, NSMenuDelegate {
     }
 
     static func applyCheckmarks(to menu: NSMenu) {
-        let viewCode = MacToolbarWIDX.viewMenu.rawValue
         for item in menu.items {
-            guard let cmd = item.representedObject as? MenuBarCommand, cmd.code == viewCode else { continue }
-            item.state = MacViewMenuCheckmarks.state(for: cmd.extra)
+            guard let cmd = item.representedObject as? ChromeCommand else { continue }
+            item.state = MacViewMenuCheckmarks.state(for: cmd)
         }
     }
 }
