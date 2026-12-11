@@ -12,12 +12,16 @@ list(APPEND OPENRCT2_UI_MM_SOURCES
     "${ROOT_DIR}/ios/platform/NativeChromeActionRouting.iOS.mm"
     "${ROOT_DIR}/ios/platform/NativeScenarioPicker.iOS.mm"
     "${ROOT_DIR}/ios/platform/NativeLoadSave.iOS.mm")
+# Shared ChromeKit sources are listed in both the iOS and Mac UI targets.
 set(OPENRCT2_UI_SWIFT_SOURCES
-    "${ROOT_DIR}/ios/platform/chrome/ParkChromeActions.swift"
-    "${ROOT_DIR}/ios/platform/chrome/ParkMenuCatalog.swift"
-    "${ROOT_DIR}/ios/platform/chrome/ParkChromeModel.swift"
-    "${ROOT_DIR}/ios/platform/chrome/ScenarioPickerModel.swift"
-    "${ROOT_DIR}/ios/platform/chrome/LoadSaveModel.swift"
+    "${ROOT_DIR}/shared/ChromeKit/ChromeAction.swift"
+    "${ROOT_DIR}/shared/ChromeKit/ChromeMenuCatalog.swift"
+    "${ROOT_DIR}/shared/ChromeKit/ChromeMenuViews.swift"
+    "${ROOT_DIR}/shared/ChromeKit/ChromeGlassTokens.swift"
+    "${ROOT_DIR}/shared/ChromeKit/ChromeGlassControls.swift"
+    "${ROOT_DIR}/shared/ChromeKit/ParkChromeModel.swift"
+    "${ROOT_DIR}/shared/ChromeKit/ScenarioPickerModel.swift"
+    "${ROOT_DIR}/shared/ChromeKit/LoadSaveModel.swift"
     "${ROOT_DIR}/ios/platform/chrome/GlassChrome.swift"
     "${ROOT_DIR}/ios/platform/chrome/ParkChromeRootView.swift"
     "${ROOT_DIR}/ios/platform/chrome/ScenarioPickerView.swift"

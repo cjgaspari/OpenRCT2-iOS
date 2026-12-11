@@ -64,14 +64,14 @@ struct BuildToolsSheet: View {
     var body: some View {
         ChromeToolsSheetScaffold(title: "Build", onClose: dismissSheet) {
             List {
-                ParkToolsButtonSection(title: nil, items: ParkMenuCatalog.build, onSelect: select)
+                ParkToolsButtonSection(title: nil, items: ChromeMenuCatalog.build, onSelect: select)
             }
             .listStyle(.plain)
             .modifier(ClearListBackground())
         }
     }
 
-    private func select(_ item: ParkMenuItem) {
+    private func select(_ item: ChromeMenuItem) {
         dismissSheet()
         model.queue(item.action)
     }
@@ -89,7 +89,7 @@ struct ViewToolsSheet: View {
     var body: some View {
         ChromeToolsSheetScaffold(title: "View", onClose: dismissSheet) {
             List {
-                ParkToolsButtonSection(title: "Windows", items: ParkMenuCatalog.viewWindows, onSelect: select)
+                ParkToolsButtonSection(title: "Windows", items: ChromeMenuCatalog.viewWindows, onSelect: select)
 
                 Section("Options") {
                     Toggle(isOn: $model.swapBottomControls) {
@@ -102,7 +102,7 @@ struct ViewToolsSheet: View {
                                     .foregroundStyle(.secondary)
                             }
                         } icon: {
-                            ParkChromeSymbol(
+                            ChromeSymbol(
                                 systemImage: "arrow.left.arrow.right",
                                 primary: .blue,
                                 secondary: .cyan)
@@ -122,7 +122,7 @@ struct ViewToolsSheet: View {
                                     .foregroundStyle(.secondary)
                             }
                         } icon: {
-                            ParkChromeSymbol(
+                            ChromeSymbol(
                                 systemImage: "sidebar.right",
                                 primary: .blue,
                                 secondary: .cyan)
@@ -131,9 +131,9 @@ struct ViewToolsSheet: View {
                     .listRowBackground(Color.clear)
                     .accessibilityIdentifier("openrct2.touch.duoRightChrome")
 
-                    ForEach(ParkMenuCatalog.viewToggles) { item in
+                    ForEach(ChromeMenuCatalog.viewToggles) { item in
                         Toggle(isOn: model.toggleBinding(for: item.action)) {
-                            MenuRow(item: item)
+                            ChromeMenuRow(item: item)
                         }
                         .listRowBackground(Color.clear)
                     }
@@ -165,7 +165,7 @@ struct ViewToolsSheet: View {
         }
     }
 
-    private func select(_ item: ParkMenuItem) {
+    private func select(_ item: ChromeMenuItem) {
         dismissSheet()
         model.queue(item.action)
     }
@@ -201,8 +201,8 @@ private struct ChromeToolsSheetScaffold<Content: View>: View {
 
 private struct ParkToolsButtonSection: View {
     var title: String?
-    let items: [ParkMenuItem]
-    let onSelect: (ParkMenuItem) -> Void
+    let items: [ChromeMenuItem]
+    let onSelect: (ChromeMenuItem) -> Void
 
     var body: some View {
         if let title {
@@ -221,7 +221,7 @@ private struct ParkToolsButtonSection: View {
             Button {
                 onSelect(item)
             } label: {
-                MenuRow(item: item)
+                ChromeMenuRow(item: item)
             }
             .listRowBackground(Color.clear)
         }

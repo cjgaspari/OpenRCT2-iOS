@@ -6,18 +6,28 @@
 
 import SwiftUI
 
+/// Park status shared by the iPhone/iPad and Mac chrome: status strings,
+/// pause/speed/mute, viewport flags, and whether a park is open. The engine
+/// pushes state in through each platform's bridge; semantic actions go out
+/// through `onAction` as `ChromeAction` codes.
 @Observable
 final class ParkChromeModel {
     var isParkOpen = false
     var isPaused = false
+    var isMuted = false
     var speed: UInt8 = 1
     var viewportFlags: UInt32 = 0
     var cash = "—"
     var guests = "—"
     var rating = "—"
     var date = "—"
+    var temperature = "—"
+    var weather = "—"
     var isShowingBuildTools = false
     var isShowingViewTools = false
+
+    #if os(iOS)
+    // Touch layout preferences (iPhone/iPad only).
     var swapBottomControls: Bool {
         didSet {
             UserDefaults.standard.set(swapBottomControls, forKey: Self.swapBottomControlsKey)
@@ -33,17 +43,27 @@ final class ParkChromeModel {
     var isDuoRightChromeActive = false
 
     @ObservationIgnored
-    var onAction: ((Int32, Int32) -> Void)?
-
-    @ObservationIgnored
     var onChromeLayoutChanged: (() -> Void)?
 
     private static let swapBottomControlsKey = "openrct2.touch.swapBottomControls"
     private static let usesDuoRightChromeKey = "openrct2.touch.usesDuoRightChrome"
+    #endif
+
+    @ObservationIgnored
+    var onAction: ((Int32, Int32) -> Void)?
 
     init() {
+        #if os(iOS)
         swapBottomControls = UserDefaults.standard.bool(forKey: Self.swapBottomControlsKey)
         usesDuoRightChrome = UserDefaults.standard.bool(forKey: Self.usesDuoRightChromeKey)
+        #endif
+    }
+
+    func setStatus(cash: String, guests: String, rating: String, date: String) {
+        self.cash = cash
+        self.guests = guests
+        self.rating = rating
+        self.date = date
     }
 
     var speedLabel: String {
@@ -81,64 +101,64 @@ final class ParkChromeModel {
         queue(.pause)
     }
 
-    func queueParkMenu(_ action: ParkChromeAction) {
+    func queueParkMenu(_ action: ChromeAction) {
         queue(action)
     }
 
-    func queue(_ action: ParkChromeAction, extra: Int32 = ParkChromeAction.extraXor) {
+    func queue(_ action: ChromeAction, extra: Int32 = ChromeAction.extraXor) {
         NSLog("[OpenRCT2Touch] native chrome: swift queued action %d extra %d", action.rawValue, extra)
         onAction?(action.rawValue, extra)
     }
 
-    func isToggleOn(_ action: ParkChromeAction) -> Bool {
+    func isToggleOn(_ action: ChromeAction) -> Bool {
         switch action {
         case .viewUnderground:
-            return viewportFlags & ParkChromeViewportFlag.undergroundInside != 0
+            return viewportFlags & ChromeViewportFlag.undergroundInside != 0
         case .viewSeeThroughRides:
-            return viewportFlags & ParkChromeViewportFlag.hideRides != 0
+            return viewportFlags & ChromeViewportFlag.hideRides != 0
         case .viewSeeThroughScenery:
-            return viewportFlags & ParkChromeViewportFlag.hideScenery != 0
+            return viewportFlags & ChromeViewportFlag.hideScenery != 0
         case .viewGuests:
-            return viewportFlags & ParkChromeViewportFlag.hideGuests == 0
+            return viewportFlags & ChromeViewportFlag.hideGuests == 0
         case .viewStaff:
-            return viewportFlags & ParkChromeViewportFlag.hideStaff == 0
+            return viewportFlags & ChromeViewportFlag.hideStaff == 0
         case .viewPathIssues:
-            return viewportFlags & ParkChromeViewportFlag.highlightPathIssues != 0
+            return viewportFlags & ChromeViewportFlag.highlightPathIssues != 0
         case .viewHeightMarks:
-            return viewportFlags & ParkChromeViewportFlag.heightMarks != 0
+            return viewportFlags & ChromeViewportFlag.heightMarks != 0
         default:
             return false
         }
     }
 
-    func setToggle(_ action: ParkChromeAction, isOn: Bool) {
+    func setToggle(_ action: ChromeAction, isOn: Bool) {
         applyLocalFlag(action, isOn: isOn)
         queue(action, extra: isOn ? 1 : 0)
     }
 
-    func toggleBinding(for action: ParkChromeAction) -> Binding<Bool> {
+    func toggleBinding(for action: ChromeAction) -> Binding<Bool> {
         Binding(
             get: { self.isToggleOn(action) },
             set: { self.setToggle(action, isOn: $0) }
         )
     }
 
-    private func applyLocalFlag(_ action: ParkChromeAction, isOn: Bool) {
+    private func applyLocalFlag(_ action: ChromeAction, isOn: Bool) {
         switch action {
         case .viewUnderground:
-            setFlag(ParkChromeViewportFlag.undergroundInside, enabled: isOn)
+            setFlag(ChromeViewportFlag.undergroundInside, enabled: isOn)
         case .viewSeeThroughRides:
-            setFlag(ParkChromeViewportFlag.hideRides, enabled: isOn)
+            setFlag(ChromeViewportFlag.hideRides, enabled: isOn)
         case .viewSeeThroughScenery:
-            setFlag(ParkChromeViewportFlag.hideScenery, enabled: isOn)
+            setFlag(ChromeViewportFlag.hideScenery, enabled: isOn)
         case .viewGuests:
-            setFlag(ParkChromeViewportFlag.hideGuests, enabled: !isOn)
+            setFlag(ChromeViewportFlag.hideGuests, enabled: !isOn)
         case .viewStaff:
-            setFlag(ParkChromeViewportFlag.hideStaff, enabled: !isOn)
+            setFlag(ChromeViewportFlag.hideStaff, enabled: !isOn)
         case .viewPathIssues:
-            setFlag(ParkChromeViewportFlag.highlightPathIssues, enabled: isOn)
+            setFlag(ChromeViewportFlag.highlightPathIssues, enabled: isOn)
         case .viewHeightMarks:
-            setFlag(ParkChromeViewportFlag.heightMarks, enabled: isOn)
+            setFlag(ChromeViewportFlag.heightMarks, enabled: isOn)
         default:
             break
         }
