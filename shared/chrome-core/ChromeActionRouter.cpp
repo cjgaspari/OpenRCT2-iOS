@@ -780,3 +780,9 @@ namespace OpenRCT2::Ui::Chrome
         }
     }
 } // namespace OpenRCT2::Ui::Chrome
+
+extern "C" bool OpenRCT2ChromeViewToggleIsOn(int32_t code)
+{
+    using namespace OpenRCT2::Ui::Chrome;
+    return ChromeViewToggleIsOn(ChromeActionFromCode(code));
+}

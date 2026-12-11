@@ -205,6 +205,15 @@ while IFS= read -r -d '' bundled_file; do
             fi
             continue
             ;;
+        ToolbarSprites/*.png)
+            # Desktop chrome toolbar icons: tracked OpenRCT2 g2 PNGs only.
+            sprite_source="$ROOT/macos/platform/chrome/ToolbarSprites/cleaned/${relative_path#ToolbarSprites/}"
+            if [[ ! -f "$sprite_source" ]] || ! cmp -s "$sprite_source" "$bundled_file"; then
+                echo "Bundled toolbar sprite is not a tracked cleaned sprite: $relative_path" >&2
+                exit 1
+            fi
+            continue
+            ;;
         PkgInfo)
             if ! cmp -s <(printf 'APPL????') "$bundled_file"; then
                 echo "Unexpected iOS PkgInfo contents." >&2

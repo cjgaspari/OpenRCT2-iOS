@@ -35,8 +35,18 @@ final class ParkChromeModel {
         }
     }
 
+    /// Never switch to the desktop (Mac-style) chrome on large screens.
+    var alwaysSimplifiedLayout: Bool {
+        didSet {
+            UserDefaults.standard.set(alwaysSimplifiedLayout, forKey: Self.alwaysSimplifiedLayoutKey)
+            onChromeLayoutChanged?()
+        }
+    }
+
     @ObservationIgnored
     var onChromeLayoutChanged: (() -> Void)?
+
+    private static let alwaysSimplifiedLayoutKey = "openrct2.touch.alwaysSimplifiedLayout"
 
     private static let swapBottomControlsKey = "openrct2.touch.swapBottomControls"
     /// Retired manual Duo right-edge toggle; placement now comes from the
@@ -50,15 +60,37 @@ final class ParkChromeModel {
     init() {
         #if os(iOS)
         swapBottomControls = UserDefaults.standard.bool(forKey: Self.swapBottomControlsKey)
+        alwaysSimplifiedLayout = UserDefaults.standard.bool(forKey: Self.alwaysSimplifiedLayoutKey)
         UserDefaults.standard.removeObject(forKey: Self.retiredDuoRightChromeKey)
         #endif
     }
 
-    func setStatus(cash: String, guests: String, rating: String, date: String) {
+    func setStatus(
+        cash: String, guests: String, rating: String, date: String,
+        temperature: String? = nil, weather: String? = nil
+    ) {
         self.cash = cash
         self.guests = guests
         self.rating = rating
         self.date = date
+        if let temperature {
+            self.temperature = temperature
+        }
+        if let weather {
+            self.weather = weather
+        }
+    }
+
+    /// Sends a toolbar or menu command. Pause and mute flip at once so the
+    /// button follows the tap before the next engine state push.
+    func send(_ command: ChromeCommand) {
+        queue(command.action, extra: command.extra)
+        if command.action == .pause {
+            isPaused.toggle()
+        }
+        if command.action == .toggleMute {
+            isMuted.toggle()
+        }
     }
 
     var speedLabel: String {

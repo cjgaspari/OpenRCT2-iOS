@@ -44,3 +44,7 @@ namespace OpenRCT2::Ui::Chrome
     // False for actions that are not sticky toggles.
     bool ChromeViewToggleIsOn(ChromeAction action);
 } // namespace OpenRCT2::Ui::Chrome
+
+// Menu checkmarks for the Swift chrome on both platforms: whether the view
+// toggle with this `ChromeAction` code is on.
+extern "C" bool OpenRCT2ChromeViewToggleIsOn(int32_t code);

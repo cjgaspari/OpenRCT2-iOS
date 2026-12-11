@@ -118,33 +118,6 @@ namespace OpenRCT2::Ui
             return {};
         }
 
-        const char* WeatherLabel(Weather::Type type)
-        {
-            switch (type)
-            {
-                case Weather::Type::sunny:
-                    return "Sunny";
-                case Weather::Type::partiallyCloudy:
-                    return "Partly cloudy";
-                case Weather::Type::cloudy:
-                    return "Cloudy";
-                case Weather::Type::rain:
-                    return "Rain";
-                case Weather::Type::heavyRain:
-                    return "Heavy rain";
-                case Weather::Type::thunder:
-                    return "Thunder";
-                case Weather::Type::snow:
-                    return "Snow";
-                case Weather::Type::heavySnow:
-                    return "Heavy snow";
-                case Weather::Type::blizzard:
-                    return "Blizzard";
-                default:
-                    return "Clear";
-            }
-        }
-
         void MacChromeRefreshStatus()
         {
             if (gMacChromeSession == nullptr)
@@ -196,7 +169,7 @@ namespace OpenRCT2::Ui
 
             std::snprintf(tempBuf, sizeof(tempBuf), "%d°C", static_cast<int>(state.Temperature));
             std::snprintf(
-                weatherBuf, sizeof(weatherBuf), "%s", WeatherLabel(static_cast<Weather::Type>(state.WeatherType)));
+                weatherBuf, sizeof(weatherBuf), "%s", Chrome::ChromeWeatherLabel(state.WeatherType));
 
             OpenRCT2MacChromeSetStatus(gMacChromeSession, cashBuf, guestsBuf, ratingBuf, dateBuf, tempBuf, weatherBuf);
             OpenRCT2MacChromeSetState(

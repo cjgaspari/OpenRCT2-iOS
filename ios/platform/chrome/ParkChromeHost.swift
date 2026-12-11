@@ -21,6 +21,9 @@ final class ParkChromeSession: NSObject {
     init(onAction: @escaping @convention(c) (Int32, Int32) -> Void) {
         self.onAction = onAction
         super.init()
+        // Desktop chrome toolbar sprites (OpenRCT2 g2 icons), staged into the bundle.
+        ChromeToolbarIconStore.cleanedSpriteDirectory = Bundle.main.resourceURL?
+            .appendingPathComponent("ToolbarSprites", isDirectory: true)
         model.onAction = { [weak self] code, extra in
             self?.onAction(code, extra)
         }
@@ -136,8 +139,11 @@ final class ParkChromeSession: NSObject {
         }
     }
 
-    func setStatus(cash: String, guests: String, rating: String, date: String) {
-        model.setStatus(cash: cash, guests: guests, rating: rating, date: date)
+    func setStatus(
+        cash: String, guests: String, rating: String, date: String, temperature: String?, weather: String?
+    ) {
+        model.setStatus(
+            cash: cash, guests: guests, rating: rating, date: date, temperature: temperature, weather: weather)
     }
 
     func presentScenarioPicker(snapshotJSON: String) {

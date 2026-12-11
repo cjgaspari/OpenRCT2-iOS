@@ -266,13 +266,6 @@ uint32_t OpenRCT2MacNativeTransparencyGet(void)
     return MapViewportToMac(w->viewport->flags.holder);
 }
 
-bool OpenRCT2ChromeViewToggleIsOn(int32_t code)
-{
-    // Menu checkmarks (Apple HIG) from the shared view-toggle state.
-    using namespace OpenRCT2::Ui::Chrome;
-    return ChromeViewToggleIsOn(ChromeActionFromCode(code));
-}
-
 void OpenRCT2MacNativeTransparencyToggle(uint32_t flag)
 {
     auto* w = WindowGetMain();

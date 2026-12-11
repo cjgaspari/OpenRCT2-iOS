@@ -45,4 +45,7 @@ namespace OpenRCT2::Ui::Chrome
     // Reads the current park state without the park-open gate (Open is set
     // to 1). For chrome that decides visibility itself, such as the Mac HUD.
     ParkStateSnapshot ReadParkState();
+
+    // Short English label for a snapshot's WeatherType ("Sunny", "Rain", ...).
+    const char* ChromeWeatherLabel(int32_t weatherType);
 } // namespace OpenRCT2::Ui::Chrome

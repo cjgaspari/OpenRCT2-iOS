@@ -20,7 +20,12 @@
 - (void)detach;
 - (void)setParkOpen:(BOOL)open;
 - (void)updateParkChromeStatePaused:(BOOL)paused speed:(uint8_t)speed flags:(uint32_t)flags;
-- (void)updateStatusCash:(NSString*)cash guests:(NSString*)guests rating:(NSString*)rating date:(NSString*)date;
+- (void)updateStatusCash:(NSString*)cash
+                  guests:(NSString*)guests
+                  rating:(NSString*)rating
+                    date:(NSString*)date
+             temperature:(NSString*)temperature
+                 weather:(NSString*)weather;
 - (void)presentScenarioPicker:(NSString*)snapshotJSON;
 - (void)dismissScenarioPicker;
 - (void)setScenarioPreviewLoading:(BOOL)loading scenarioID:(int32_t)scenarioID;

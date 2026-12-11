@@ -15,6 +15,8 @@ set(OPENRCT2_UI_SWIFT_SOURCES
     "${ROOT_DIR}/shared/ChromeKit/ChromeGlassTokens.swift"
     "${ROOT_DIR}/shared/ChromeKit/ChromeGlassControls.swift"
     "${ROOT_DIR}/shared/ChromeKit/ChromeToolbarGroup.swift"
+    "${ROOT_DIR}/shared/ChromeKit/DesktopChromeItems.swift"
+    "${ROOT_DIR}/shared/ChromeKit/DesktopChromeViews.swift"
     "${ROOT_DIR}/shared/ChromeKit/ParkChromeModel.swift"
     "${ROOT_DIR}/shared/ChromeKit/ScenarioPickerModel.swift"
     "${ROOT_DIR}/shared/ChromeKit/LoadSaveModel.swift"

@@ -218,7 +218,8 @@ namespace OpenRCT2::Ui
             || state.Speed != _chromeLastState.Speed || state.ViewportFlags != _chromeLastState.ViewportFlags;
         const BOOL statusChanged = !_chromeHasLastState || state.Cash != _chromeLastState.Cash
             || state.Guests != _chromeLastState.Guests || state.Rating != _chromeLastState.Rating
-            || state.Month != _chromeLastState.Month || state.Day != _chromeLastState.Day;
+            || state.Month != _chromeLastState.Month || state.Day != _chromeLastState.Day
+            || state.Temperature != _chromeLastState.Temperature || state.WeatherType != _chromeLastState.WeatherType;
         if (!parkOpenChanged && !chromeStateChanged && !statusChanged)
         {
             return;
@@ -230,12 +231,16 @@ namespace OpenRCT2::Ui
         NSString* guestsText = nil;
         NSString* ratingText = nil;
         NSString* dateText = nil;
+        NSString* temperatureText = nil;
+        NSString* weatherText = nil;
         if (state.Open != 0)
         {
             cashText = [FormatParkCash(state.Cash) retain];
             guestsText = [[NSString alloc] initWithFormat:@"%u", state.Guests];
             ratingText = [[NSString alloc] initWithFormat:@"%u", state.Rating];
             dateText = [FormatParkDate(state.Month, state.Day) retain];
+            temperatureText = [[NSString alloc] initWithFormat:@"%d°C", static_cast<int>(state.Temperature)];
+            weatherText = [[NSString alloc] initWithUTF8String:Chrome::ChromeWeatherLabel(state.WeatherType)];
         }
 
         auto sync = ^{
@@ -251,12 +256,19 @@ namespace OpenRCT2::Ui
           }
           if (state.Open != 0 && (parkOpenChanged || statusChanged))
           {
-              [_nativeChromeInstance updateStatusCash:cashText guests:guestsText rating:ratingText date:dateText];
+              [_nativeChromeInstance updateStatusCash:cashText
+                                               guests:guestsText
+                                               rating:ratingText
+                                                 date:dateText
+                                          temperature:temperatureText
+                                              weather:weatherText];
           }
           [cashText release];
           [guestsText release];
           [ratingText release];
           [dateText release];
+          [temperatureText release];
+          [weatherText release];
         };
         if ([NSThread isMainThread])
         {
