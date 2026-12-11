@@ -1,0 +1,133 @@
+/*****************************************************************************
+ * Copyright (c) 2026 OpenRCT2 Touch contributors
+ *
+ * OpenRCT2 Touch is licensed under the GNU General Public License version 3.
+ *****************************************************************************/
+
+import SwiftUI
+
+/// The Mac Liquid Glass park chrome on a large touch screen (the open iPhone
+/// Duo inner display, iPad): the shared ChromeKit toolbar groups along the top
+/// with SwiftUI pop-up menus, and the status and date panels along the bottom.
+/// `ChromeRegionPlanner.interfaceMode` decides when it shows.
+struct DesktopParkChrome: View {
+    @Bindable var model: ParkChromeModel
+    var layout: ParkChromeLayoutContext
+
+    /// Touch-sized glass buttons (the Mac HUD uses 1).
+    private let scale: CGFloat = 1.3
+
+    var body: some View {
+        VStack(spacing: 0) {
+            GeometryReader { proxy in
+                DesktopToolbar(availableWidth: proxy.size.width, context: toolbarContext)
+            }
+            .frame(height: 36 * scale + 16)
+            // Keep the toolbar row clear of the status bar and other
+            // occlusions (a vertical system bar on the Duo inner display).
+            .padding(.leading, topRowInsets.leading)
+            .padding(.trailing, topRowInsets.trailing)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("openrct2.touch.desktopToolbar")
+
+            Spacer(minLength: 0)
+
+            GlassEffectContainer(spacing: 24) {
+                HStack(alignment: .bottom, spacing: 12) {
+                    DesktopStatusPanel(
+                        cash: model.cash,
+                        guests: "\(model.guests) guests",
+                        rating: "Rating \(model.rating)",
+                        scale: scale,
+                        identifier: "openrct2.touch.desktopStatus")
+                    Spacer(minLength: 8)
+                    DesktopDateWeatherPanel(
+                        date: model.date,
+                        temp: model.temperature,
+                        weather: model.weather,
+                        scale: scale,
+                        identifier: "openrct2.touch.desktopDate")
+                }
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("openrct2.touch.desktopChrome")
+    }
+
+    /// Leading/trailing room the top row leaves for occlusions that reach
+    /// into it, from the host-measured (leading-based) inputs.
+    private var topRowInsets: (leading: CGFloat, trailing: CGFloat) {
+        let inputs = layout.inputs
+        let width = inputs.containerSize.width
+        let rowTop = inputs.safeArea.top
+        let row = CGRect(x: 0, y: rowTop, width: width, height: 36 * scale + 28)
+        var leading: CGFloat = 0
+        var trailing: CGFloat = 0
+        var rects = inputs.occlusions.filter { $0.intersects(row) }
+        if let bar = inputs.trailingBarFrame, bar.intersects(row) {
+            rects.append(bar)
+        }
+        for rect in rects where rect.width < width / 2 {
+            if rect.midX > width / 2 {
+                trailing = max(trailing, width - rect.minX - inputs.safeArea.trailing - 12 + 8)
+            } else {
+                leading = max(leading, rect.maxX - inputs.safeArea.leading - 12 + 8)
+            }
+        }
+        return (max(0, leading), max(0, trailing))
+    }
+
+    private var toolbarContext: DesktopToolbarContext {
+        var context = DesktopToolbarContext()
+        context.isPaused = model.isPaused
+        context.isMuted = model.isMuted
+        context.speed = model.speed
+        context.scale = scale
+        // Measured on the Duo inner display: 52 pt glass circles, 8 pt apart.
+        context.buttonPitch = 62
+        context.identifierPrefix = "openrct2.touch.desktop"
+        context.isShown = { item in
+            // Multiplayer and the debug tools are outside the touch release.
+            switch item {
+            case .network, .chat, .debug: return false
+            default: return true
+            }
+        }
+        context.onClick = { [model] item, _ in
+            if let command = item.command {
+                model.send(command)
+            }
+        }
+        // Reading the flags here re-renders the menus when a toggle changes.
+        let flags = model.viewportFlags
+        context.menuContent = { [model] item in
+            _ = flags
+            return AnyView(DesktopToolbarMenu(item: item, model: model))
+        }
+        return context
+    }
+}
+
+/// One toolbar pop-up as SwiftUI menu content: the shared rows, plus the
+/// touch layout setting in the File menu.
+private struct DesktopToolbarMenu: View {
+    let item: ChromeToolbarItem
+    @Bindable var model: ParkChromeModel
+
+    var body: some View {
+        if item == .fileMenu {
+            DesktopMenuRows(entries: ChromeToolbarMenus.fileHead, onSelect: model.send)
+            Divider()
+            Toggle(isOn: $model.alwaysSimplifiedLayout) {
+                Label("Always Use Simplified iPhone Layout", systemImage: "iphone")
+            }
+            Divider()
+            // iOS apps never quit themselves (HIG): no "Exit OpenRCT2".
+            DesktopMenuRows(entries: [.item("Quit to Menu", .quitToMenu)], onSelect: model.send)
+        } else {
+            DesktopMenuRows(entries: item.menuEntries, onSelect: model.send)
+        }
+    }
+}

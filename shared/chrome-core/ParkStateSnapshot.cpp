@@ -94,4 +94,35 @@ namespace OpenRCT2::Ui::Chrome
         snapshot.WeatherType = static_cast<int32_t>(gameState.weatherCurrent.weatherType);
         return snapshot;
     }
+
+    const char* ChromeWeatherLabel(int32_t weatherType)
+    {
+        if (weatherType < 0)
+        {
+            return "—";
+        }
+        switch (static_cast<Weather::Type>(weatherType))
+        {
+            case Weather::Type::sunny:
+                return "Sunny";
+            case Weather::Type::partiallyCloudy:
+                return "Partly cloudy";
+            case Weather::Type::cloudy:
+                return "Cloudy";
+            case Weather::Type::rain:
+                return "Rain";
+            case Weather::Type::heavyRain:
+                return "Heavy rain";
+            case Weather::Type::thunder:
+                return "Thunder";
+            case Weather::Type::snow:
+                return "Snow";
+            case Weather::Type::heavySnow:
+                return "Heavy snow";
+            case Weather::Type::blizzard:
+                return "Blizzard";
+            default:
+                return "Clear";
+        }
+    }
 } // namespace OpenRCT2::Ui::Chrome

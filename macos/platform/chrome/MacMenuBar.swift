@@ -232,8 +232,8 @@ enum MacMenuBar {
             switch entry {
             case .separator:
                 return .separator()
-            case let .command(title, cmd, key, flags):
-                return command(title, cmd, key: key, flags: flags)
+            case let .command(title, cmd, key, modifiers):
+                return command(title, cmd, key: key, flags: modifiers.eventFlags)
             }
         }
     }

@@ -7,9 +7,12 @@
 import SwiftUI
 
 /// The whole park chrome in one SwiftUI tree, hosted by one pass-through
-/// `ParkChromeHostingController`. `ChromeRegionLayout` places the controls by
-/// `ChromeRegion` (top bar, bottom bar, trailing rail, inner display toolbar)
-/// from the host-measured environment; inert anchors present the sheets.
+/// `ParkChromeHostingController`. Compact screens and a folded iPhone Duo get
+/// the simplified touch chrome, placed by `ChromeRegionLayout` per
+/// `ChromeRegion` (top bar, bottom bar, trailing rail); a large screen (the
+/// open Duo inner display, iPad) gets the shared Mac desktop chrome unless
+/// the user keeps the simplified layout. Inert anchors present the sheets,
+/// so open sheets survive a mode switch.
 struct ParkChromeRootView: View {
     @Bindable var model: ParkChromeModel
     var scenarioModel: ScenarioPickerModel
@@ -18,27 +21,27 @@ struct ParkChromeRootView: View {
 
     var body: some View {
         let inputs = layout.inputs
-        let axes = ChromeRegionPlanner.axes(inputs, buildTrayItems: parkChromeBuildTrayItemCount)
-        ChromeRegionLayout(inputs: inputs, onPlace: layout.record) {
-            if model.isParkOpen {
-                StatusMenu(model: model)
-                    .chromeSlot(.status)
-                PlaybackCluster(model: model, axis: axes.playback)
-                    .chromeSlot(.playback)
-                ViewRotateCluster(model: model, axis: axes.view)
-                    .chromeSlot(.view)
-                BuildCluster(model: model, trayAxis: axes.buildTray, hammerLeads: axes.buildHammerLeads)
-                    .chromeSlot(.build)
-                if ChromeRegionPlanner.verticalDivision(inputs, .standard) != nil, inputs.hingeOpen != false {
-                    // Open iPhone Duo: Mac-style tool strip in the trailing pane.
-                    ChromeToolbarStrip { item in
-                        model.queue(item.action)
+        let mode = ChromeRegionPlanner.interfaceMode(inputs, alwaysSimplified: model.alwaysSimplifiedLayout)
+        Group {
+            if mode == .desktop {
+                ZStack {
+                    if model.isParkOpen {
+                        DesktopParkChrome(model: model, layout: layout)
                     }
-                    .chromeSlot(.toolbar)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .coordinateSpace(.named(desktopChromeSpace))
+                .onPreferenceChange(DesktopHitFramesKey.self) { frames in
+                    layout.recordDesktop(frames)
+                }
+            } else {
+                simplified(inputs)
+                    .ignoresSafeArea()
             }
         }
-        .ignoresSafeArea()
+        .onChange(of: mode, initial: true) { _, newMode in
+            NSLog("[OpenRCT2Touch] native chrome: interface mode %@", newMode.rawValue)
+        }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("openrct2.touch.parkChrome")
         .background {
@@ -54,6 +57,22 @@ struct ParkChromeRootView: View {
                 LoadSaveRootView(model: loadSaveModel)
             }
             .allowsHitTesting(false)
+        }
+    }
+
+    private func simplified(_ inputs: ChromeRegionInputs) -> some View {
+        let axes = ChromeRegionPlanner.axes(inputs, buildTrayItems: parkChromeBuildTrayItemCount)
+        return ChromeRegionLayout(inputs: inputs, onPlace: layout.record) {
+            if model.isParkOpen {
+                StatusMenu(model: model)
+                    .chromeSlot(.status)
+                PlaybackCluster(model: model, axis: axes.playback)
+                    .chromeSlot(.playback)
+                ViewRotateCluster(model: model, axis: axes.view)
+                    .chromeSlot(.view)
+                BuildCluster(model: model, trayAxis: axes.buildTray, hammerLeads: axes.buildHammerLeads)
+                    .chromeSlot(.build)
+            }
         }
     }
 }
@@ -111,6 +130,22 @@ struct ViewToolsSheet: View {
                     }
                     .listRowBackground(Color.clear)
                     .accessibilityIdentifier("openrct2.touch.swapBottomControls")
+
+                    Toggle(isOn: $model.alwaysSimplifiedLayout) {
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Always use simplified iPhone layout")
+                                    .font(.body.weight(.semibold))
+                                Text("Keep these controls on large screens instead of the Mac toolbar")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        } icon: {
+                            ChromeSymbol(systemImage: "iphone", primary: .blue, secondary: .cyan)
+                        }
+                    }
+                    .listRowBackground(Color.clear)
+                    .accessibilityIdentifier("openrct2.touch.alwaysSimplifiedLayout")
 
                     ForEach(ChromeMenuCatalog.viewToggles) { item in
                         Toggle(isOn: model.toggleBinding(for: item.action)) {

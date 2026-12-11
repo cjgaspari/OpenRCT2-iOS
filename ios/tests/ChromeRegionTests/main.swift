@@ -162,14 +162,15 @@ run("iPhone Duo outer (27.1 bar region)", duoOuterBar) { _, p in
     expect(p.regions[.trailingRail]?.minX == 756 && p.regions[.trailingRail]?.width == 64, "rail = bar region")
 }
 
-// iPhone Duo inner display, open: near-square regular/regular with a vertical
-// division (the fold) down the middle.
+// iPhone Duo inner display, half-folded: near-square regular/regular with a
+// vertical division (the fold) down the middle. The simplified chrome stays
+// on, split around the fold.
 let duoInner = ChromeRegionInputs(
     containerSize: CGSize(width: 1000, height: 900),
     safeArea: ChromeInsets(top: 30, leading: 0, bottom: 20, trailing: 0),
     horizontalSizeClass: .regular, verticalSizeClass: .regular,
     divisions: [CGRect(x: 494, y: 0, width: 12, height: 900)])
-run("iPhone Duo inner (open)", duoInner) { axes, p in
+run("iPhone Duo inner (half-folded)", duoInner) { axes, p in
     commonChecks(duoInner, p)
     let fold = duoInner.divisions[0]
     expect(p.regions[.innerDisplayToolbar] != nil && p.regions[.topBar] == nil, "inner display toolbar region")
@@ -182,23 +183,32 @@ run("iPhone Duo inner (open)", duoInner) { axes, p in
 let wideInner = ChromeRegionPlanner.place(duoInner, sizes: sizes(view: .vertical, statusWidth: 700))
 expect(wideInner.slots[.status]!.frame.maxX <= 494 - m.spacing, "wide status capped at the fold")
 
-// Inner-display tool strip: trailing pane only, clear of the fold and pause.
-var toolbarSizes = sizes(view: .vertical)
-toolbarSizes[.toolbar] = CGSize(width: 900, height: 60)
-let innerToolbar = ChromeRegionPlanner.place(duoInner, sizes: toolbarSizes)
-if let strip = innerToolbar.slots[.toolbar] {
-    expect(strip.region == .innerDisplayToolbar, "tool strip in the inner display toolbar")
-    expect(strip.frame.minX >= 506 + m.spacing, "tool strip right of the fold")
-    expect(strip.frame.maxX <= innerToolbar.slots[.playback]!.frame.minX - m.spacing, "tool strip before pause/speed")
-    expect(!strip.frame.intersects(innerToolbar.slots[.status]!.frame), "tool strip clear of status")
-} else {
-    expect(false, "tool strip placed on the open inner display")
+// Interface mode: the desktop (Mac) chrome only on a regular-by-regular
+// screen with no fold, and never when the user keeps the simplified layout.
+var duoInnerOpen = duoInner
+duoInnerOpen.divisions = []
+let ipadLandscape = ChromeRegionInputs(
+    containerSize: CGSize(width: 1376, height: 1032),
+    safeArea: ChromeInsets(top: 24, leading: 0, bottom: 20, trailing: 0),
+    horizontalSizeClass: .regular, verticalSizeClass: .regular)
+func mode(_ inputs: ChromeRegionInputs, simplified: Bool = false) -> ChromeInterfaceMode {
+    ChromeRegionPlanner.interfaceMode(inputs, alwaysSimplified: simplified)
 }
-var closedInner = duoInner
-closedInner.hingeOpen = false
-expect(ChromeRegionPlanner.place(closedInner, sizes: toolbarSizes).slots[.toolbar] == nil, "no tool strip when closed")
-expect(ChromeRegionPlanner.place(phonePortrait, sizes: toolbarSizes).slots[.toolbar] == nil, "no tool strip without a fold")
-print("PASS-CHECK inner tool strip: \(innerToolbar.slots[.toolbar].map { "\($0.frame)" } ?? "none")")
+expect(mode(duoInnerOpen) == .desktop, "open Duo inner display: desktop chrome")
+expect(mode(ipadLandscape) == .desktop, "iPad: desktop chrome")
+expect(mode(duoInner) == .simplified, "half-folded Duo (fold reported): simplified")
+expect(mode(duoOuter) == .simplified, "Duo outer display: simplified")
+expect(mode(phonePortrait) == .simplified, "iPhone portrait: simplified")
+var phoneLandscapeRegularWidth = phonePortrait
+phoneLandscapeRegularWidth.horizontalSizeClass = .regular
+phoneLandscapeRegularWidth.verticalSizeClass = .compact
+expect(mode(phoneLandscapeRegularWidth) == .simplified, "large iPhone landscape (compact height): simplified")
+expect(mode(duoInnerOpen, simplified: true) == .simplified, "setting keeps the simplified layout (Duo)")
+expect(mode(ipadLandscape, simplified: true) == .simplified, "setting keeps the simplified layout (iPad)")
+var horizontalFold = duoInnerOpen
+horizontalFold.divisions = [CGRect(x: 0, y: 444, width: 1000, height: 12)]
+expect(mode(horizontalFold) == .simplified, "any fold (horizontal too): simplified")
+print("PASS-CHECK interface modes: duo-open=\(mode(duoInnerOpen)) duo-half=\(mode(duoInner)) outer=\(mode(duoOuter))")
 
 // Swap preference (no rail): Build leading, View trailing; ignored on the rail.
 var swapped = phonePortrait

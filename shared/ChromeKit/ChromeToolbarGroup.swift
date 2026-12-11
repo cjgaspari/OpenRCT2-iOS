@@ -7,8 +7,8 @@
 import SwiftUI
 
 /// A capsule of glass toolbar buttons on one shared plate, with the buttons
-/// unioned so they blend and morph together. The Mac HUD toolbar groups and
-/// the iPhone Duo inner-display toolbar both use it.
+/// unioned so they blend and morph together. The desktop toolbar groups (Mac
+/// HUD, large-screen iPhone/iPad) use it.
 struct ChromeToolbarGroup<Item: Identifiable, ItemView: View>: View {
     let items: [Item]
     let unionID: String
@@ -46,53 +46,5 @@ struct ChromeToolbarGroup<Item: Identifiable, ItemView: View>: View {
             return .clear.tint(plateTint.opacity(plateOpacity))
         }
         return glass.glass
-    }
-}
-
-/// A horizontal toolbar of catalog groups (build, park, windows), one glass
-/// capsule per group. It scrolls when narrower than its content. Shown on the
-/// iPhone Duo inner display; built from the same catalog as the Mac menus.
-struct ChromeToolbarStrip: View {
-    var sections: [ChromeMenuSection] = ChromeToolbarStrip.defaultSections
-    var onSelect: (ChromeMenuItem) -> Void
-    @Environment(\.chromeGlass) private var glass
-
-    private var groups: some View {
-        HStack(spacing: glass.clusterSpacing * 1.5) {
-            ForEach(sections) { section in
-                ChromeToolbarGroup(items: section.items, unionID: section.id, spacing: 2) { item in
-                    GlassIconButton(
-                        systemImage: item.systemImage,
-                        fallbackImage: item.fallbackImage,
-                        accessibilityLabel: item.title,
-                        accessibilityIdentifier: "openrct2.chrome.toolbar.\(item.id)"
-                    ) {
-                        onSelect(item)
-                    }
-                }
-                .accessibilityElement(children: .contain)
-                .accessibilityLabel(section.title)
-            }
-        }
-    }
-
-    static let defaultSections: [ChromeMenuSection] = [
-        .init(id: "build", title: "Build", items: ChromeMenuCatalog.build),
-        .init(id: "park", title: "Park", items: ChromeMenuCatalog.park),
-        .init(id: "windows", title: "Windows", items: ChromeMenuCatalog.viewWindows),
-    ]
-
-    var body: some View {
-        // Full width when it fits (and as the measured ideal size); scrolls
-        // when the pane is narrower.
-        ViewThatFits(in: .horizontal) {
-            groups
-            ScrollView(.horizontal) {
-                groups
-            }
-            .scrollIndicators(.hidden)
-            .scrollClipDisabled()
-        }
-        .accessibilityIdentifier("openrct2.chrome.toolbarStrip")
     }
 }
