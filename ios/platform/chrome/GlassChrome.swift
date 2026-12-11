@@ -399,51 +399,15 @@ private struct StatusStripLabel: View {
         includeRatingAndDate: Bool
     ) -> some View {
         HStack(spacing: 6) {
-            statusItem("banknote", ticker.cash, prototype: "$9,999,999.99", color: .green)
+            ChromeStatusItem(symbol: "banknote", text: ticker.cash, prototype: "$9,999,999.99", style: .hierarchical(.green))
                 .layoutPriority(1)
             if includeGuests {
-                statusItem("person.3.fill", ticker.guests, prototype: "9999", color: .purple)
+                ChromeStatusItem(symbol: "person.3.fill", text: ticker.guests, prototype: "9999", style: .hierarchical(.purple))
             }
             if includeRatingAndDate {
-                statusItem("star.fill", ticker.rating, prototype: "9999", color: .yellow)
-                calendarItem(ticker.date)
+                ChromeStatusItem(symbol: "star.fill", text: ticker.rating, prototype: "9999", style: .hierarchical(.yellow))
+                ChromeStatusItem.calendar(ticker.date)
             }
         }
-    }
-
-    private func statusItem(_ symbol: String, _ text: String, prototype: String, color: Color) -> some View {
-        HStack(spacing: 4) {
-            Image(systemName: symbol)
-                .foregroundStyle(color)
-                .symbolRenderingMode(.hierarchical)
-            TabularStatusValue(text: text, prototype: prototype)
-        }
-    }
-
-    private func calendarItem(_ text: String) -> some View {
-        HStack(spacing: 4) {
-            Image(systemName: "calendar")
-                .symbolRenderingMode(.palette)
-                .foregroundStyle(.red, .white)
-            TabularStatusValue(text: text, prototype: "May 31")
-        }
-    }
-}
-
-/// Tabular figures plus a hidden prototype string keep live values from
-/// resizing the capsule.
-private struct TabularStatusValue: View {
-    let text: String
-    let prototype: String
-
-    var body: some View {
-        ZStack(alignment: .leading) {
-            Text(prototype)
-                .hidden()
-            Text(text)
-        }
-        .monospacedDigit()
-        .lineLimit(1)
-        .fixedSize(horizontal: true, vertical: false)
     }
 }

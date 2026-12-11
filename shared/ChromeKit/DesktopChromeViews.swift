@@ -364,68 +364,6 @@ private extension View {
     }
 }
 
-/// Cash, guests and rating on a green-tinted glass plate.
-struct DesktopStatusPanel: View {
-    @Environment(\.chromeGlass) private var glass
-    let cash: String
-    let guests: String
-    let rating: String
-    var scale: CGFloat = 1
-    var identifier = "openrct2.mac.status"
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4 * scale) {
-            Label(cash, systemImage: "banknote")
-            Label(guests, systemImage: "person.2.fill")
-            Label(rating, systemImage: "star.fill")
-        }
-        .font(.system(size: 11 * scale, weight: .semibold).monospacedDigit())
-        .padding(.horizontal, 14 * scale)
-        .padding(.vertical, 10 * scale)
-        .background(
-            Color.black.opacity(glass.boost(0.2)), in: RoundedRectangle(cornerRadius: 14 * scale, style: .continuous)
-        )
-        .glassEffect(
-            glass.allowsOpacityBoosts ? GlassChrome.statusPlate(tint: GlassChrome.money, opacity: 0.32) : .regular,
-            in: .rect(cornerRadius: 14 * scale)
-        )
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier(identifier)
-        .desktopHitFrame()
-    }
-}
-
-/// Date, temperature and weather on a cyan-tinted glass plate.
-struct DesktopDateWeatherPanel: View {
-    @Environment(\.chromeGlass) private var glass
-    let date: String
-    let temp: String
-    let weather: String
-    var scale: CGFloat = 1
-    var identifier = "openrct2.mac.date"
-
-    var body: some View {
-        VStack(alignment: .trailing, spacing: 4 * scale) {
-            Label(date, systemImage: "calendar")
-            Label(temp, systemImage: "thermometer.medium")
-            Label(weather, systemImage: "sun.max.fill")
-        }
-        .font(.system(size: 11 * scale, weight: .semibold))
-        .padding(.horizontal, 14 * scale)
-        .padding(.vertical, 10 * scale)
-        .background(
-            Color.black.opacity(glass.boost(0.2)), in: RoundedRectangle(cornerRadius: 14 * scale, style: .continuous)
-        )
-        .glassEffect(
-            glass.allowsOpacityBoosts ? GlassChrome.statusPlate(tint: GlassChrome.weather, opacity: 0.30) : .regular,
-            in: .rect(cornerRadius: 14 * scale)
-        )
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier(identifier)
-        .desktopHitFrame()
-    }
-}
-
 /// The rows of one toolbar menu as SwiftUI menu content (iOS pop-ups).
 struct DesktopMenuRows: View {
     let entries: [ChromeMenuEntry]

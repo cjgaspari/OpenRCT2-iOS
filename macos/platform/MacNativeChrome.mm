@@ -159,8 +159,8 @@ namespace OpenRCT2::Ui
                     static_cast<long long>(cash % 10));
             }
 
-            std::snprintf(guestsBuf, sizeof(guestsBuf), "%u guests", static_cast<unsigned>(state.Guests));
-            std::snprintf(ratingBuf, sizeof(ratingBuf), "Rating %u", static_cast<unsigned>(state.Rating));
+            std::snprintf(guestsBuf, sizeof(guestsBuf), "%u", static_cast<unsigned>(state.Guests));
+            std::snprintf(ratingBuf, sizeof(ratingBuf), "%u", static_cast<unsigned>(state.Rating));
 
             static constexpr const char* kMonths[] = { "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct" };
             const int month = state.Month;

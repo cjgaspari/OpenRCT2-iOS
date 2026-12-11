@@ -299,3 +299,29 @@ simplified layout. Branch `touch/duo-desktop-chrome`, merged here.
   launch, iOS Simulator build; iPhone Duo Simulator showed the simplified
   chrome closed and the desktop chrome open. Installed on CJ's iPhone Duo
   for the device check.
+
+### Status pills (CJ, 2026-12-11)
+
+Branch `touch/status-pills`. The bottom status squares of the Mac interface
+(`DesktopStatusPanel`, `DesktopDateWeatherPanel`) are replaced by two pills
+styled like the compact iPhone status bar.
+
+- Shared ChromeKit file `ChromeStatusPill.swift` (listed in both
+  `macos/cmake/UiSources.cmake` and `ios/cmake/UiSources.cmake`):
+  `TabularStatusValue` and `ChromeStatusItem` (icon + tabular value) moved
+  out of the iOS `GlassChrome.swift`; the compact status bar now uses them
+  with the same icons, colors and prototypes, so its look is unchanged.
+  `ChromeStatusPill` puts items in one capsule of `glass.controlGlass` with
+  the token capsule padding and 44 pt minimum height, and reports its frame
+  with `desktopHitFrame()`. `ChromeParkStatusPill` (bottom left: cash,
+  guests, rating) and `ChromeDateWeatherPill` (bottom right: date,
+  temperature, weather) are used by the Mac HUD and by `DesktopParkChrome`
+  on iOS. Glass comes from the token environment, so the Mac Style Lab
+  scope and Reduce Transparency apply.
+- The old panels had no taps or menus; the pills have none either.
+- The Mac status strings now carry bare guest and rating numbers (the
+  icons label them), matching iOS. The Mac bottom row is 44 pt × chrome
+  scale tall, pills aligned to its bottom.
+- Verification: headless checksum 25232284e49cf2cb000000000000000000000000,
+  `build-macos.sh` passed, `build-ios.sh device` "iOS app bundle passed".
+  Mac Glass launch, Simulator and device checks left to the lead.
