@@ -795,6 +795,7 @@ struct GlassToolGroup: View {
     var scale: CGFloat = 1
     var tintIcons: Bool = false
     @ObservedObject var model: MacParkChromeModel
+    @Environment(\.chromeGlass) private var glass
 
     @Namespace private var glassNS
 
@@ -814,9 +815,10 @@ struct GlassToolGroup: View {
             }
             .padding(.horizontal, 10 * scale)
             .padding(.vertical, 8 * scale)
-            .background(GlassChrome.clearDimming, in: Capsule())
+            .background(glass.allowsOpacityBoosts ? GlassChrome.clearDimming : .clear, in: Capsule())
+            // Reduce Transparency / Increase Contrast: untinted regular glass.
             .glassEffect(
-                GlassChrome.clearPlate(tint: plateTint, opacity: plateOpacity),
+                glass.allowsOpacityBoosts ? GlassChrome.clearPlate(tint: plateTint, opacity: plateOpacity) : .regular,
                 in: .capsule
             )
         }
@@ -899,6 +901,7 @@ struct ToolbarButtonAnchorReader: NSViewRepresentable {
 }
 
 struct StatusPanel: View {
+    @Environment(\.chromeGlass) private var glass
     let cash: String
     let guests: String
     let rating: String
@@ -913,9 +916,11 @@ struct StatusPanel: View {
         .font(.system(size: 11 * scale, weight: .semibold).monospacedDigit())
         .padding(.horizontal, 14 * scale)
         .padding(.vertical, 10 * scale)
-        .background(Color.black.opacity(0.2), in: RoundedRectangle(cornerRadius: 14 * scale, style: .continuous))
+        .background(
+            Color.black.opacity(glass.boost(0.2)), in: RoundedRectangle(cornerRadius: 14 * scale, style: .continuous)
+        )
         .glassEffect(
-            GlassChrome.statusPlate(tint: GlassChrome.money, opacity: 0.32),
+            glass.allowsOpacityBoosts ? GlassChrome.statusPlate(tint: GlassChrome.money, opacity: 0.32) : .regular,
             in: .rect(cornerRadius: 14 * scale)
         )
         .accessibilityIdentifier("openrct2.mac.status")
@@ -923,6 +928,7 @@ struct StatusPanel: View {
 }
 
 struct DateWeatherPanel: View {
+    @Environment(\.chromeGlass) private var glass
     let date: String
     let temp: String
     let weather: String
@@ -937,9 +943,11 @@ struct DateWeatherPanel: View {
         .font(.system(size: 11 * scale, weight: .semibold))
         .padding(.horizontal, 14 * scale)
         .padding(.vertical, 10 * scale)
-        .background(Color.black.opacity(0.2), in: RoundedRectangle(cornerRadius: 14 * scale, style: .continuous))
+        .background(
+            Color.black.opacity(glass.boost(0.2)), in: RoundedRectangle(cornerRadius: 14 * scale, style: .continuous)
+        )
         .glassEffect(
-            GlassChrome.statusPlate(tint: GlassChrome.weather, opacity: 0.30),
+            glass.allowsOpacityBoosts ? GlassChrome.statusPlate(tint: GlassChrome.weather, opacity: 0.30) : .regular,
             in: .rect(cornerRadius: 14 * scale)
         )
         .accessibilityIdentifier("openrct2.mac.date")

@@ -16,6 +16,14 @@ enum MacMenuBar {
     private static var enabled = true
     private static var actionHandler: ((ChromeCommand) -> Void)?
     private static var savedMainMenu: NSMenu?
+    private static var developMenuItem: NSMenuItem?
+    private static var prefsObserver: NSObjectProtocol?
+
+    /// The Develop menu (Console, Debug Paint, UI Lab, Glass Style Lab) shows
+    /// only while Options → Debugging tools is on.
+    static func refreshDevelopMenuVisibility() {
+        developMenuItem?.isHidden = !OpenRCT2MacNativeConfigGetBool(MacConfigKey.debuggingTools.rawValue)
+    }
 
     static func setEnabled(_ enabled: Bool) {
         Self.enabled = enabled
@@ -100,6 +108,19 @@ enum MacMenuBar {
         mainMenu.addItem(windowMenuItem)
         NSApp.windowsMenu = windowMenuItem.submenu
 
+        // —— Develop (debugging tools only) ——
+        let developMenuItem = submenu("Develop", items: developItems())
+        Self.developMenuItem = developMenuItem
+        refreshDevelopMenuVisibility()
+        mainMenu.addItem(developMenuItem)
+        if prefsObserver == nil {
+            prefsObserver = NotificationCenter.default.addObserver(
+                forName: .openRCT2MacChromePrefsDidChange, object: nil, queue: .main
+            ) { _ in
+                MainActor.assumeIsolated { MacMenuBar.refreshDevelopMenuVisibility() }
+            }
+        }
+
         // —— Help ——
         let helpMenuItem = submenu("Help", items: helpItems())
         mainMenu.addItem(helpMenuItem)
@@ -178,7 +199,6 @@ enum MacMenuBar {
             command("Build Ride", ChromeCommand(.constructRide)),
         ]))
         items.append(submenuItem("Cheats", children: entries(MacChromeMenus.cheats)))
-        items.append(submenuItem("Debug", children: entries(MacChromeMenus.debug)))
         items.append(submenuItem("Network", children: entries(MacChromeMenus.network) + [
             command("Chat", ChromeCommand(.chat)),
         ]))
@@ -186,6 +206,16 @@ enum MacMenuBar {
         let minimize = NSMenuItem(title: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
         // First responder / key window — standard macOS ⌘M.
         items.append(minimize)
+        return items
+    }
+
+    private static func developItems() -> [NSMenuItem] {
+        var items = entries(MacChromeMenus.debug)
+        items.append(.separator())
+        items.append(MenuBarBlockTarget.item("UI Lab…", key: "u", flags: [.command, .option]) { _ = MacUILab.show() })
+        items.append(MenuBarBlockTarget.item("Glass Style Lab…", key: "g", flags: [.command, .option]) {
+            _ = MacGlassStyleLab.show()
+        })
         return items
     }
 
@@ -270,6 +300,36 @@ final class MenuBarTarget: NSObject {
     @objc func invoke(_ sender: NSMenuItem) {
         guard let cmd = sender.representedObject as? ChromeCommand else { return }
         handler?(cmd)
+    }
+}
+
+/// Menu bar items that run a Swift closure (Mac-only developer panels).
+@MainActor
+final class MenuBarBlockTarget: NSObject {
+    private let block: () -> Void
+    private static var retained: [MenuBarBlockTarget] = []
+
+    private init(_ block: @escaping () -> Void) {
+        self.block = block
+    }
+
+    @objc func invoke(_ sender: NSMenuItem) {
+        block()
+    }
+
+    static func item(
+        _ title: String, key: String = "", flags: NSEvent.ModifierFlags = [.command],
+        _ block: @escaping () -> Void
+    ) -> NSMenuItem {
+        let target = MenuBarBlockTarget(block)
+        retained.append(target)
+        let item = NSMenuItem(title: title, action: #selector(invoke(_:)), keyEquivalent: key)
+        item.target = target
+        item.isEnabled = true
+        if !key.isEmpty {
+            item.keyEquivalentModifierMask = flags
+        }
+        return item
     }
 }
 

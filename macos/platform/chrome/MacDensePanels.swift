@@ -79,19 +79,6 @@ private struct DebugPaintView: View {
                 }
             }
             .formStyle(.grouped)
-            HStack(spacing: 8) {
-                Button("Glass Style Lab…") {
-                    _ = MacGlassStyleLab.show()
-                }
-                .buttonStyle(.glass)
-                .controlSize(.small)
-                Button("UI Lab…") {
-                    _ = MacUILab.show()
-                }
-                .buttonStyle(.glass)
-                .controlSize(.small)
-            }
-            .padding(.horizontal, 8)
         }
         .padding(8)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

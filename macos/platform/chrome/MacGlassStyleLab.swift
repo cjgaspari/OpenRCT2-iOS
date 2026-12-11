@@ -5,7 +5,7 @@
  *
  * Live Mac Glass Style Dev Panel — every knob applies immediately to
  * registered scenario/load (and other) MacGlassPanelHost windows.
- * Hotkey: ⌥⌘G. Also opened from Debug Paint.
+ * Develop menu (debugging tools on): ⌥⌘G.
  *****************************************************************************/
 
 import AppKit
@@ -13,7 +13,6 @@ import SwiftUI
 
 enum MacGlassStyleLab {
     @MainActor private static var panel: NSPanel?
-    @MainActor private static var hotkeyInstalled = false
 
     @MainActor
     static func show() -> Bool {
@@ -48,24 +47,7 @@ enum MacGlassStyleLab {
         panel.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         Self.panel = panel
-        installHotkeyIfNeeded()
         return true
-    }
-
-    @MainActor
-    static func installHotkeyIfNeeded() {
-        guard !hotkeyInstalled else { return }
-        hotkeyInstalled = true
-        NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            // ⌥⌘G
-            if event.modifierFlags.contains([.command, .option]),
-               event.charactersIgnoringModifiers?.lowercased() == "g"
-            {
-                _ = show()
-                return nil
-            }
-            return event
-        }
     }
 }
 
@@ -152,7 +134,7 @@ private struct GlassStyleLabView: View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Glass Style Lab")
                 .font(.title3.weight(.semibold))
-            Text("Live knobs → open scenario / load panels. Hotkey ⌥⌘G.")
+            Text("Live knobs → open scenario / load panels. Develop menu, ⌥⌘G.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }

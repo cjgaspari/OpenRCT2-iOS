@@ -374,8 +374,6 @@ enum MacGlassPanelHost {
         entry.glass = glass
         registry.append(entry)
         pruneRegistry()
-        MacGlassStyleLab.installHotkeyIfNeeded()
-        MacUILab.installHotkeyIfNeeded()
         return panel
     }
 

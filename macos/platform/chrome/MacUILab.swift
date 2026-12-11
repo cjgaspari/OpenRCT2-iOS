@@ -4,7 +4,7 @@
  * OpenRCT2 Touch is licensed under the GNU General Public License version 3.
  *
  * UI Lab — per-surface native vs classic engine toggles + loading preference.
- * Persisted in UserDefaults. Hotkey: ⌥⌘U.
+ * Persisted in UserDefaults. Develop menu (debugging tools on): ⌥⌘U.
  * Rule: every native surface MUST have a toggle (incl. title/startup).
  *****************************************************************************/
 
@@ -227,7 +227,6 @@ final class MacUILabPrefs {
 
 enum MacUILab {
     @MainActor private static var panel: NSPanel?
-    @MainActor private static var hotkeyInstalled = false
 
     @MainActor
     static func show() -> Bool {
@@ -260,25 +259,7 @@ enum MacUILab {
         panel.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         Self.panel = panel
-        installHotkeyIfNeeded()
         return true
-    }
-
-    @MainActor
-    static func installHotkeyIfNeeded() {
-        guard !hotkeyInstalled else { return }
-        hotkeyInstalled = true
-        MacGlassStyleLab.installHotkeyIfNeeded()
-        NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            // ⌥⌘U
-            if event.modifierFlags.contains([.command, .option]),
-               event.charactersIgnoringModifiers?.lowercased() == "u"
-            {
-                _ = show()
-                return nil
-            }
-            return event
-        }
     }
 }
 
@@ -323,7 +304,7 @@ private struct UILabView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("UI Lab")
                         .font(.title3.weight(.semibold))
-                    Text("Every native surface can revert to classic. Persisted. ⌥⌘U.")
+                    Text("Every native surface can revert to classic. Persisted. Develop menu, ⌥⌘U.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
