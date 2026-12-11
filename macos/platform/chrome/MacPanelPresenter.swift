@@ -79,7 +79,7 @@ final class MacPanelPresenter: ChromePanelPresenting {
 
     private func layout(for kind: ChromePanelKind) -> Layout {
         switch kind {
-        case .options: return Layout(size: NSSize(width: 420, height: 380))
+        case .options: return Layout(size: NSSize(width: 460, height: 480))
         case .cheats: return Layout(size: NSSize(width: 380, height: 420))
         case .themes: return Layout(size: NSSize(width: 360, height: 320))
         case .newCampaign: return Layout(size: NSSize(width: 380, height: 180), rebuildsWhenOpen: true)

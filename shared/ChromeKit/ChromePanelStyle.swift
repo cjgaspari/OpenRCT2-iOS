@@ -144,6 +144,62 @@ struct ChromePanelTabs<Rows: View>: View {
     }
 }
 
+/// Tabs whose rows are grouped in sections (Options): segmented tabs over one
+/// grouped Form on the Mac, as ChromePanelTabs; on iPhone/iPad a list of the
+/// tabs, each opening its own page of sections.
+struct ChromePanelGroupedTabs<Page: View>: View {
+    let tabs: [String]
+    @ViewBuilder var page: (String) -> Page
+    #if os(macOS)
+    @State private var selected: String
+    #endif
+
+    init(tabs: [String], @ViewBuilder page: @escaping (String) -> Page) {
+        self.tabs = tabs
+        self.page = page
+        #if os(macOS)
+        _selected = State(initialValue: tabs.first ?? "")
+        #endif
+    }
+
+    var body: some View {
+        #if os(macOS)
+        VStack(spacing: 0) {
+            Picker("", selection: $selected) {
+                ForEach(tabs, id: \.self) { tab in
+                    Text(tab).tag(tab)
+                }
+            }
+            .pickerStyle(.segmented)
+            .controlSize(.mini)
+            .padding(.horizontal, 8)
+            .padding(.top, 6)
+
+            Form {
+                page(selected)
+            }
+            .formStyle(.grouped)
+            .controlSize(.small)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        #else
+        List {
+            ForEach(tabs, id: \.self) { tab in
+                NavigationLink(tab) {
+                    List {
+                        page(tab)
+                    }
+                    .listStyle(.insetGrouped)
+                    .navigationTitle(tab)
+                    .navigationBarTitleDisplayMode(.inline)
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        #endif
+    }
+}
+
 enum ChromePasteboard {
     static func copy(_ text: String) {
         #if os(macOS)

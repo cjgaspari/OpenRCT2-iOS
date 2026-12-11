@@ -268,6 +268,23 @@ func OpenRCT2ChromeConfigSetBool(_ key: Int32, _ value: Bool)
 @_silgen_name("OpenRCT2ChromeConfigSave")
 func OpenRCT2ChromeConfigSave()
 
+@_silgen_name("OpenRCT2ChromeOptionVisible")
+func OpenRCT2ChromeOptionVisible(_ key: Int32) -> Bool
+@_silgen_name("OpenRCT2ChromeOptionEnabled")
+func OpenRCT2ChromeOptionEnabled(_ key: Int32) -> Bool
+@_silgen_name("OpenRCT2ChromeOptionGet")
+func OpenRCT2ChromeOptionGet(_ key: Int32) -> Int32
+@_silgen_name("OpenRCT2ChromeOptionSet")
+func OpenRCT2ChromeOptionSet(_ key: Int32, _ value: Int32)
+@_silgen_name("OpenRCT2ChromeOptionChoiceCount")
+func OpenRCT2ChromeOptionChoiceCount(_ key: Int32) -> Int32
+@_silgen_name("OpenRCT2ChromeOptionChoiceName")
+func OpenRCT2ChromeOptionChoiceName(_ key: Int32, _ index: Int32, _ out: UnsafeMutablePointer<CChar>, _ outLen: Int)
+@_silgen_name("OpenRCT2ChromeOptionGetText")
+func OpenRCT2ChromeOptionGetText(_ key: Int32, _ out: UnsafeMutablePointer<CChar>, _ outLen: Int)
+@_silgen_name("OpenRCT2ChromeOpenRelatedWindow")
+func OpenRCT2ChromeOpenRelatedWindow(_ which: Int32)
+
 @_silgen_name("OpenRCT2ChromeCheatGet")
 func OpenRCT2ChromeCheatGet(_ type: Int32) -> Bool
 @_silgen_name("OpenRCT2ChromeCheatToggle")
