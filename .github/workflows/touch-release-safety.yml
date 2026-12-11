@@ -3,11 +3,13 @@ name: OpenRCT2 Touch release safety
 on:
   push:
     branches:
-      - ipad
+      - 'research/**'
       - 'touch/**'
+      - 'refactor/**'
+      - 'sync/**'
   pull_request:
     branches:
-      - ipad
+      - 'research/**'
 
 permissions:
   contents: read

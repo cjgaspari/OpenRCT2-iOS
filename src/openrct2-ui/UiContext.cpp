@@ -8,21 +8,19 @@
  *****************************************************************************/
 
 #include "UiContext.h"
+
 #include "CursorRepository.h"
 #include "SDLException.h"
 #include "TextComposition.h"
 #include "WindowManager.h"
 #include "drawing/engines/DrawingEngineFactory.hpp"
-#include "input/ShortcutIds.h"
 #include "input/ShortcutManager.h"
 #include "interface/InGameConsole.h"
 #include "interface/Theme.h"
-#include "interface/ViewportInteraction.h"
 #include "scripting/UiExtensions.h"
 #include "title/TitleSequencePlayer.h"
 
 #include <SDL.h>
-#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <memory>
@@ -53,6 +51,10 @@
     #include <TargetConditionals.h>
     #if TARGET_OS_IOS
         #include "IosSafeArea.h"
+        #include "input/ShortcutIds.h"
+        #include "interface/ViewportInteraction.h"
+
+        #include <algorithm>
     #endif
 #endif
 
@@ -75,50 +77,7 @@ using namespace OpenRCT2::Ui;
 class UiContext final : public IUiContext
 {
 private:
-    constexpr static uint32_t kTouchDoubleTimeout = 390;
-
-#if defined(__APPLE__) && defined(__MACH__) && TARGET_OS_IOS
-    constexpr static int32_t kTouchDragThreshold = 8;
-    constexpr static int32_t kTouchOneFingerPanThreshold = 10;
-    constexpr static int32_t kTouchPanStartThreshold = 3;
-    constexpr static int32_t kTouchConstructionPanStartThreshold = 12;
-    constexpr static int32_t kTouchRemovalPanStartThreshold = 10;
-    constexpr static int32_t kTouchRemovalDragThreshold = 6;
-    constexpr static float kTouchPinchThreshold = 24.0f;
-    constexpr static float kTouchPinchSpanRatio = 0.12f;
-    constexpr static float kTouchPinchDominance = 1.5f;
-    constexpr static float kTouchPanSensitivity = 0.5f;
-    constexpr static float kTouchZoomStep = 20.0f;
-    constexpr static uint32_t kTouchLongPressTimeout = 500;
-    constexpr static int32_t kTouchToolTapDistance = 32;
-    constexpr static int32_t kTrackpadViewportWheelStep = 4;
-    constexpr static uint32_t kTouchPaintHoldTimeout = 350;
-    constexpr static float kTouchRotationThreshold = 0.26179939f;
-    constexpr static float kTouchRotationStep = 0.52359878f;
-    constexpr static float kTouchRotationDominance = 1.5f;
-
-    enum class TouchGestureMode
-    {
-        none,
-        singlePending,
-        singleDrag,
-        singlePan,
-        longPressFired,
-        multiPending,
-        multiPan,
-        multiPinch,
-        multiRotate,
-        multiRemove,
-        suppressed,
-    };
-
-    struct TouchPoint
-    {
-        SDL_FingerID id = -1;
-        ScreenCoordsXY position{};
-        bool active = false;
-    };
-#endif
+    constexpr static uint32_t kTouchDoubleTimeout = 300;
 
     const std::unique_ptr<IPlatformUiContext> _platformUiContext;
     const std::unique_ptr<IWindowManager> _windowManager;
@@ -144,27 +103,6 @@ private:
     uint8_t _keysPressed[256] = {};
     [[maybe_unused]] uint32_t _lastGestureTimestamp = 0;
     [[maybe_unused]] float _gestureRadius = 0;
-
-#if defined(__APPLE__) && defined(__MACH__) && TARGET_OS_IOS
-    TouchPoint _primaryTouch;
-    TouchPoint _secondaryTouch;
-    TouchGestureMode _touchGestureMode = TouchGestureMode::none;
-    ScreenCoordsXY _touchGestureStart{};
-    ScreenCoordsXY _touchLastCentroid{};
-    float _touchPanCursorX = 0;
-    float _touchPanCursorY = 0;
-    float _touchGestureStartSpan = 0;
-    float _touchLastSpan = 0;
-    float _touchPinchAccumulator = 0;
-    uint32_t _touchGestureStartTimestamp = 0;
-    ScreenCoordsXY _lastTouchToolTap{};
-    uint32_t _lastTouchToolTapTimestamp = 0;
-    int32_t _trackpadViewportWheelAccumulator = 0;
-    float _touchGestureStartAngle = 0;
-    float _touchLastAngle = 0;
-    float _touchRotationAccumulator = 0;
-    ScreenCoordsXY _touchLastRemovePosition{};
-#endif
 
     InGameConsole _inGameConsole;
     std::unique_ptr<ITitleSequencePlayer> _titleSequencePlayer;
@@ -1016,43 +954,12 @@ private:
     void OnResize(int32_t width, int32_t height)
     {
 #if defined(__APPLE__) && defined(__MACH__) && TARGET_OS_IOS
-        // Config, SDL_CreateWindow, and SIZE_CHANGED can disagree with UIKit
-        // during rotation. Prefer the window scene size, not SDL_GetWindowSize:
-        // a SwiftUI Menu becomes the key window and reports a portrait frame.
-        if (_window != nullptr)
-        {
-            RestoreIosCanvasFrame();
-            const IosSafeArea canvas = GetIosSafeArea();
-            if (canvas.windowWidth > 0 && canvas.windowHeight > 0)
-            {
-                width = canvas.windowWidth;
-                height = canvas.windowHeight;
-            }
-            else
-            {
-                int32_t liveWidth = 0;
-                int32_t liveHeight = 0;
-                SDL_GetWindowSize(_window, &liveWidth, &liveHeight);
-                if (liveWidth > 0 && liveHeight > 0)
-                {
-                    width = liveWidth;
-                    height = liveHeight;
-                }
-            }
-        }
+        if (!PrepareIosResize(width, height))
+            return;
 #endif
         // Scale the native window size to the game's canvas size
-        const int32_t newWidth = static_cast<int32_t>(width / Config::Get().general.windowScale);
-        const int32_t newHeight = static_cast<int32_t>(height / Config::Get().general.windowScale);
-#if defined(__APPLE__) && defined(__MACH__) && TARGET_OS_IOS
-        // SIZE_CHANGED can arrive at 0x0 during rotation; skip that and duplicates.
-        if (newWidth <= 0 || newHeight <= 0 || (newWidth == _width && newHeight == _height))
-        {
-            return;
-        }
-#endif
-        _width = newWidth;
-        _height = newHeight;
+        _width = static_cast<int32_t>(width / Config::Get().general.windowScale);
+        _height = static_cast<int32_t>(height / Config::Get().general.windowScale);
 
         DrawingEngineResize();
 

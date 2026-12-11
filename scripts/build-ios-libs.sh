@@ -58,7 +58,7 @@ build_slice() {
         -DDOWNLOAD_OPENSFX=OFF \
         -DDOWNLOAD_OPENMUSIC=OFF
 
-    cmake --build "$build_root" --target libopenrct2 openrct2-ui
+    cmake --build "$build_root" --target libopenrct2 openrct2
 
     local engine="$build_root/libopenrct2.a"
     local ui="$build_root/libopenrct2-ui.a"

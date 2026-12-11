@@ -2,7 +2,7 @@
 
 ## Goal to give the agent
 
-Build the OpenRCT2 Touch MVP described in `docs/openrct2-ipados-BUILD-PLAN.md` on the `ipad` branch. Continue autonomously through the smallest verifiable engineering slice until the current goal's exit criteria are green. Preserve user-owned game data, upstream provenance, and a green macOS-first build. Stop only at an explicit human gate or when three materially different attempts have demonstrated the same external blocker.
+Build the OpenRCT2 Touch MVP described in `docs/openrct2-ipados-BUILD-PLAN.md` on the `research/iphone` branch. Continue autonomously through the smallest verifiable engineering slice until the current goal's exit criteria are green. Preserve user-owned game data, upstream provenance, and a green macOS-first build. Stop only at an explicit human gate or when three materially different attempts have demonstrated the same external blocker.
 
 The terminal outcome is a signed native iPhone and iPadOS build that imports the user's own RCT2 data, loads a scenario, can build a coaster and place scenery with pointer and finger controls at at least 30 fps on a mid-size park, and loads one plugin or custom scenario. Apple Pencil and multiplayer are explicitly outside this release scope. The live presentation contract is portrait and landscape on both device families.
 
@@ -27,7 +27,7 @@ Each iteration reports: current goal, slice, changed files, proof commands and o
 
 ### Goal 0 — Safe, reproducible workspace
 
-- Work is on `ipad`; the already-published documentation commit on `develop` is preserved rather than rewritten.
+- Work is on `research/*` (formerly `ipad`); the already-published documentation commit on `develop` is preserved rather than rewritten.
 - `ref/` data is ignored and `git ls-files ref` reports only `ref/README.md` or nothing.
 - `upstream` has no usable push URL in the local clone.
 - `./scripts/bootstrap.sh` and `./scripts/check-repo-safety.sh` exit 0.
@@ -114,7 +114,7 @@ Stop and ask for the human only for:
 
 ## Corrections incorporated from the repository audit
 
-- The current fork began with the port documents committed on `develop`; do not rewrite that published history. Branch from it once, then keep new work on `ipad`.
+- The current fork began with the port documents committed on `develop`; do not rewrite that published history. Branch from it once, then keep new work on `research/*`.
 - The local RCT2 install is under `ref/Rollercoaster Tycoon 2`, not `ref/rct2`; environment discovery supports both without moving user files.
 - The root CMake build currently creates `libopenrct2` plus an `openrct2` UI executable. Goal 2 must establish an iOS-linkable UI target or an equivalent source target.
 - Existing Apple guards and framework links mean macOS (`Cocoa`, `CoreServices`) and iOS (`UIKit`, mobile-safe APIs) must be separated explicitly.

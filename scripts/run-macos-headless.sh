@@ -54,7 +54,8 @@ if grep -Eiq '(^|[^[:alpha:]])(fatal|assertion failed|segmentation fault)([^[:al
     exit 1
 fi
 
-checksum="$(awk '/^Completed: / { print $2 }' "$LOG_FILE" | tail -n 1)"
+# Strip ANSI colour codes the engine logger may append before comparing.
+checksum="$(perl -pe 's/\e\[[0-9;]*m//g' "$LOG_FILE" | awk '/^Completed: / { print $2 }' | tail -n 1)"
 if [[ -z "$checksum" ]]; then
     printf 'ERROR: simulation completion marker missing from %s\n' "$LOG_FILE" >&2
     exit 1

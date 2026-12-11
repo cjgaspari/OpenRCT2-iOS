@@ -18,7 +18,8 @@ Deliver a native iPadOS OpenRCT2 MVP that imports user-owned RCT2 data, loads a 
 ## Non-negotiable rules
 
 - Never track, commit, push, archive, or distribute proprietary RCT/RCT2 data. Only `ref/README.md` may be tracked under `ref/`. A local `.app` under `build/` may copy ignored `ref/rct2` for personal Simulator or locally signed development-device installs; never put that payload in git, an IPA, an xcarchive, TestFlight, or another distributable artifact.
-- Work only on `ipad` or a short-lived branch merged into `ipad`. Never add commits to `develop`, push to `upstream`, or open an upstream PR.
+- Branch model: `develop` is a pure upstream mirror (fast-forward only), `research/iphone` is the iPhone/iPad port, and `research/mac-liquid-glass` builds on it. Work on a short-lived `touch/*`, `refactor/*`, or `sync/*` branch merged into the matching `research/*` branch. Never add commits to `develop`, push to `upstream`, or open an upstream PR.
+- Keep upstream merges cheap: put fork logic in fork-owned files and follow `docs/touch/UPSTREAM-SYNC.md` for every upstream sync.
 - Preserve upstream licences, attribution, file headers, `contributors.md`, and history.
 - Make small `[touch] ...` commits only after the applicable verification loop is green.
 - Run `./scripts/check-repo-safety.sh` before every commit and packaging action.
