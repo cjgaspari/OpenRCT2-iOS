@@ -265,3 +265,37 @@ right next to controls, Home and edge gestures win); speed chip and Build
 tray morph feel; tray in compact-height landscape (sideways); sheets
 (View, Build list, scenario picker, load/save) still present.
 
+
+## Follow-up: Mac desktop chrome on large iOS screens (CJ, 2026-12-11)
+
+CJ saw the step-7 tool strip only on a half-folded Duo and asked to remove
+it, keep the simplified iPhone layout on the outer display, and show the
+full Mac interface when the Duo is open, with a setting to always keep the
+simplified layout. Branch `touch/duo-desktop-chrome`, merged here.
+
+- Removed: the inner-display tool strip (`ChromeToolbarStrip`,
+  `ChromeSlot.toolbar`, `innerToolbarFrame`) and the `UIHingeInteraction`.
+- Shared ChromeKit: `DesktopChromeItems.swift` (toolbar items in classic
+  TopToolbar order, pop-up menu rows, sprite store, plate tints) and
+  `DesktopChromeViews.swift` (`DesktopToolbar` overflow groups,
+  `DesktopToolGroup`, `DesktopToolbarButton`, status and date panels). The
+  Mac HUD now hosts these; Mac menus use the shared rows (`MacMenuEntry`,
+  `MacChromeMenus` are typealiases). The view-toggle C bridge and the
+  weather label moved to `shared/chrome-core`.
+- iOS: `ChromeRegionPlanner.interfaceMode` picks `.desktop` on a
+  regular-by-regular screen with no active division (open Duo inner
+  display, iPad) unless "Always use simplified iPhone layout" is on;
+  everything else stays `.simplified`. Space decides, not the hinge.
+  `DesktopParkChrome` shows the shared toolbar (SwiftUI menus, 52 pt
+  buttons, overflow into "…"), clear of the status bar, and the
+  status/date panels; hit frames pass every other touch to the park.
+  Sheets live outside the mode switch, so they survive it.
+- The setting: File menu (desktop) and View → Options (simplified),
+  persisted as `openrct2.touch.alwaysSimplifiedLayout`, default off.
+- iOS bundles the tracked g2 toolbar sprites (`ToolbarSprites/`); the
+  bundle audit allows only exact copies of the tracked files.
+- Verification: ChromeRegion 178/178 (mode selection added), Mac build,
+  headless checksum 25232284e49cf2cb000000000000000000000000, Mac Glass
+  launch, iOS Simulator build; iPhone Duo Simulator showed the simplified
+  chrome closed and the desktop chrome open. Installed on CJ's iPhone Duo
+  for the device check.
