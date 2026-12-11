@@ -7,190 +7,200 @@
 import SwiftUI
 import UIKit
 
-extension ParkChromeSession {
-    func applyTopLayout() {
-        guard let status = statusHost?.view,
-              let pause = pauseHost?.view,
-              let container else {
-            return
-        }
+/// Build tray buttons: the catalog build tools plus "All build tools".
+let parkChromeBuildTrayItemCount = ChromeMenuCatalog.build.count + 1
 
-        NSLayoutConstraint.deactivate(topConstraints)
-        // Use the scene-local safe area for asymmetric vertical bars and add
-        // horizontal corner adaptation for rounded displays. The design inset
-        // keeps Liquid Glass's visual bloom away from the physical edge.
-        let content = container.layoutGuide(for: .safeArea(cornerAdaptation: .horizontal))
-        status.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        pause.setContentCompressionResistancePriority(.required, for: .horizontal)
-        pause.setContentHuggingPriority(.required, for: .horizontal)
-        let duoRightChromeActive = usesDuoRightChrome
-        if model.isDuoRightChromeActive != duoRightChromeActive {
-            model.isDuoRightChromeActive = duoRightChromeActive
-        }
-        if duoRightChromeActive {
-            topConstraints = [
-                status.leadingAnchor.constraint(
-                    equalTo: content.leadingAnchor,
-                    constant: ParkChromeLayout.edgeInset),
-                status.bottomAnchor.constraint(
-                    equalTo: content.bottomAnchor,
-                    constant: -ParkChromeLayout.edgeInset),
-                status.trailingAnchor.constraint(
-                    lessThanOrEqualTo: content.trailingAnchor,
-                    constant: -ParkChromeLayout.edgeInset),
-            ]
-        } else {
-            topConstraints = [
-                status.topAnchor.constraint(
-                    equalTo: content.topAnchor,
-                    constant: ParkChromeLayout.edgeInset),
-                status.leadingAnchor.constraint(
-                    equalTo: content.leadingAnchor,
-                    constant: ParkChromeLayout.edgeInset),
-                pause.topAnchor.constraint(
-                    equalTo: content.topAnchor,
-                    constant: ParkChromeLayout.edgeInset),
-                pause.trailingAnchor.constraint(
-                    equalTo: content.trailingAnchor,
-                    constant: -ParkChromeLayout.edgeInset),
-                pause.centerYAnchor.constraint(equalTo: status.centerYAnchor),
-                status.trailingAnchor.constraint(
-                    lessThanOrEqualTo: pause.leadingAnchor,
-                    constant: -ParkChromeLayout.controlSpacing),
-            ]
-        }
-        NSLayoutConstraint.activate(topConstraints)
-    }
+/// Layout inputs measured by the UIKit host, read by the SwiftUI root view.
+/// Hit frames flow back the other way so the host can pass every touch that
+/// misses a control through to the park.
+@Observable
+final class ParkChromeLayoutContext {
+    var inputs = ChromeRegionInputs()
+    @ObservationIgnored var isRightToLeft = false
+    @ObservationIgnored private(set) var hitFrames: [CGRect] = []
 
-    func applyBottomLayout() {
-        guard let pause = pauseHost?.view,
-              let camera = cameraHost?.view,
-              let dock = dockHost?.view,
-              let container else {
-            return
-        }
-
-        NSLayoutConstraint.deactivate(bottomConstraints)
-        let content = container.layoutGuide(for: .safeArea(cornerAdaptation: .horizontal))
-        if usesDuoRightChrome {
-            // This is deliberately app-owned chrome. SDL remains the window's
-            // root controller, while the controls occupy the scene's trailing
-            // safe-area strip without changing UIKit containment.
-            let trailingInset = max(container.safeAreaInsets.right, 64)
-            let railCenterOffset = trailingInset / 2
-            let statusReserve: CGFloat
-            if #available(iOS 27.1, *) {
-                statusReserve = container.trailingControlRailTop
-            } else {
-                statusReserve = container.safeAreaInsets.top + ParkChromeLayout.edgeInset
+    /// Called from `ChromeRegionLayout.placeSubviews`; stores physical frames.
+    func record(_ placement: ChromeRegionPlacement, in bounds: CGRect) {
+        hitFrames = placement.hitFrames.map { frame in
+            var physical = frame
+            if isRightToLeft {
+                physical.origin.x = bounds.width - frame.maxX
             }
-            let bottomInset = max(container.safeAreaInsets.bottom, ParkChromeLayout.edgeInset)
-            bottomConstraints = [
-                pause.centerXAnchor.constraint(
-                    equalTo: container.safeAreaLayoutGuide.trailingAnchor,
-                    constant: railCenterOffset),
-                pause.topAnchor.constraint(
-                    equalTo: container.topAnchor,
-                    constant: statusReserve),
-                dock.centerXAnchor.constraint(equalTo: pause.centerXAnchor),
-                dock.bottomAnchor.constraint(
-                    equalTo: container.bottomAnchor,
-                    constant: -bottomInset),
-                camera.centerXAnchor.constraint(equalTo: pause.centerXAnchor),
-                camera.bottomAnchor.constraint(
-                    equalTo: dock.topAnchor,
-                    constant: -24),
-            ]
-        } else if model.swapBottomControls {
-            bottomConstraints = [
-                camera.leadingAnchor.constraint(
-                    equalTo: content.leadingAnchor,
-                    constant: ParkChromeLayout.edgeInset),
-                camera.bottomAnchor.constraint(
-                    equalTo: content.bottomAnchor,
-                    constant: -ParkChromeLayout.edgeInset),
-                dock.trailingAnchor.constraint(
-                    equalTo: content.trailingAnchor,
-                    constant: -ParkChromeLayout.edgeInset),
-                dock.bottomAnchor.constraint(
-                    equalTo: content.bottomAnchor,
-                    constant: -ParkChromeLayout.edgeInset),
-                camera.trailingAnchor.constraint(
-                    lessThanOrEqualTo: dock.leadingAnchor,
-                    constant: -ParkChromeLayout.controlSpacing),
-            ]
-        } else {
-            bottomConstraints = [
-                dock.leadingAnchor.constraint(
-                    equalTo: content.leadingAnchor,
-                    constant: ParkChromeLayout.edgeInset),
-                dock.bottomAnchor.constraint(
-                    equalTo: content.bottomAnchor,
-                    constant: -ParkChromeLayout.edgeInset),
-                camera.trailingAnchor.constraint(
-                    equalTo: content.trailingAnchor,
-                    constant: -ParkChromeLayout.edgeInset),
-                camera.bottomAnchor.constraint(
-                    equalTo: content.bottomAnchor,
-                    constant: -ParkChromeLayout.edgeInset),
-                dock.trailingAnchor.constraint(
-                    lessThanOrEqualTo: camera.leadingAnchor,
-                    constant: -ParkChromeLayout.controlSpacing),
-            ]
+            return physical.offsetBy(dx: bounds.minX, dy: bounds.minY)
         }
-        NSLayoutConstraint.activate(bottomConstraints)
+    }
+}
+
+private struct ChromeSlotKey: LayoutValueKey {
+    static let defaultValue: ChromeSlot? = nil
+}
+
+extension View {
+    /// Tags a park chrome control for `ChromeRegionLayout`.
+    func chromeSlot(_ slot: ChromeSlot) -> some View {
+        layoutValue(key: ChromeSlotKey.self, value: slot)
+    }
+}
+
+/// Places the tagged park chrome controls with `ChromeRegionPlanner`.
+/// Coordinates are leading-based; SwiftUI mirrors the layout in RTL.
+struct ChromeRegionLayout: Layout {
+    var inputs: ChromeRegionInputs
+    var metrics: ChromeRegionMetrics = .standard
+    var onPlace: ((ChromeRegionPlacement, CGRect) -> Void)?
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        proposal.replacingUnspecifiedDimensions(by: inputs.containerSize)
     }
 
-    private var usesDuoRightChrome: Bool {
-        guard model.usesDuoRightChrome else {
-            return false
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var inputs = inputs
+        inputs.containerSize = bounds.size
+
+        var bySlot: [ChromeSlot: LayoutSubview] = [:]
+        for subview in subviews {
+            if let slot = subview[ChromeSlotKey.self] {
+                bySlot[slot] = subview
+            }
+        }
+
+        var sizes: [ChromeSlot: CGSize] = [:]
+        for slot in [ChromeSlot.playback, .view, .build] {
+            if let subview = bySlot[slot] {
+                sizes[slot] = subview.sizeThatFits(.unspecified)
+            }
+        }
+        if let status = bySlot[.status] {
+            let limit = ChromeRegionPlanner.statusWidthLimit(
+                inputs, playbackWidth: sizes[.playback]?.width ?? 0, metrics)
+            sizes[.status] = status.sizeThatFits(ProposedViewSize(width: limit, height: nil))
+        }
+
+        let placement = ChromeRegionPlanner.place(inputs, sizes: sizes, metrics)
+        for (slot, subview) in bySlot {
+            guard let frame = placement.slots[slot]?.frame else {
+                continue
+            }
+            subview.place(
+                at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                anchor: .topLeading,
+                proposal: ProposedViewSize(frame.size))
+        }
+        onPlace?(placement, bounds)
+    }
+}
+
+/// Full-scene container above SDL's Metal view. It measures the layout
+/// environment for `ChromeRegionLayout` and passes through every touch that
+/// misses a placed chrome control.
+final class ParkChromePassThroughView: UIView {
+    var layoutContext: ParkChromeLayoutContext?
+    var swapBottomControls: () -> Bool = { false }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        registerForTraitChanges(
+            [UITraitVerticalSizeClass.self, UITraitHorizontalSizeClass.self, UITraitLayoutDirection.self]
+        ) { (view: ParkChromePassThroughView, _) in
+            view.setNeedsLayout()
         }
         if #available(iOS 27.1, *) {
-            return container?.traitCollection.verticalBarEdge == .trailing
-        }
-        return false
-    }
-
-    func applyVisibility() {
-        let parkHidden = !model.isParkOpen
-        statusHost?.view.isHidden = parkHidden
-        pauseHost?.view.isHidden = parkHidden
-        cameraHost?.view.isHidden = parkHidden
-        dockHost?.view.isHidden = parkHidden
-        scenarioHost?.view.isHidden = !scenarioModel.isPresented
-        loadSaveHost?.view.isHidden = !loadSaveModel.isPresented
-        let visible = model.isParkOpen || scenarioModel.isPresented || loadSaveModel.isPresented
-        container?.isHidden = !visible
-        container?.isUserInteractionEnabled = visible
-    }
-
-    /// Returns constraints that pin `view` to all four edges of `container`.
-    /// Used by both the scenario picker and load/save overlay.
-    func makeFullScreenConstraints(for view: UIView, in container: UIView) -> [NSLayoutConstraint] {
-        [
-            view.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-            view.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-            view.topAnchor.constraint(equalTo: container.topAnchor),
-            view.bottomAnchor.constraint(equalTo: container.bottomAnchor),
-        ]
-    }
-
-    func install(_ host: UIViewController, in container: UIView, parent: UIViewController?) {
-        host.view.backgroundColor = .clear
-        host.view.isOpaque = false
-        host.view.translatesAutoresizingMaskIntoConstraints = false
-        if let parent {
-            parent.addChild(host)
-        }
-        container.addSubview(host.view)
-        if let parent {
-            host.didMove(toParent: parent)
+            registerForTraitChanges(
+                UITraitCollection.systemTraitsAffectingVerticalBarEdge
+            ) { (view: ParkChromePassThroughView, _) in
+                view.setNeedsLayout()
+            }
         }
     }
 
-    func detachHost(_ host: UIViewController?) {
-        host?.willMove(toParent: nil)
-        host?.view.removeFromSuperview()
-        host?.removeFromParent()
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+    }
+
+    override func safeAreaInsetsDidChange() {
+        super.safeAreaInsetsDidChange()
+        setNeedsLayout()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        updateLayoutInputs()
+    }
+
+    /// Reads the environment at layout time (never cached between passes).
+    func updateLayoutInputs() {
+        guard let layoutContext else {
+            return
+        }
+        let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
+        layoutContext.isRightToLeft = rtl
+        let size = bounds.size
+        // Leading-based rect from a physical one.
+        func directional(_ rect: CGRect) -> CGRect {
+            guard rtl else {
+                return rect
+            }
+            var mirrored = rect
+            mirrored.origin.x = size.width - rect.maxX
+            return mirrored
+        }
+
+        let safe = directionalEdgeInsets(for: .safeArea(cornerAdaptation: .horizontal))
+        var inputs = ChromeRegionInputs()
+        inputs.containerSize = size
+        inputs.safeArea = ChromeInsets(
+            top: safe.top, leading: safe.leading, bottom: safe.bottom, trailing: safe.trailing)
+        inputs.horizontalSizeClass = traitCollection.horizontalSizeClass == .regular ? .regular : .compact
+        inputs.verticalSizeClass = traitCollection.verticalSizeClass == .compact ? .compact : .regular
+        inputs.swapBottomControls = swapBottomControls()
+
+        if let window, let statusBar = window.windowScene?.statusBarManager?.statusBarFrame,
+           !statusBar.isEmpty {
+            let local = convert(statusBar, from: window).intersection(bounds)
+            if !local.isNull, !local.isEmpty {
+                inputs.occlusions.append(directional(local))
+            }
+        }
+
+        if #available(iOS 27.1, *) {
+            switch traitCollection.verticalBarEdge {
+            case .leading:
+                inputs.verticalBarEdge = .leading
+            case .trailing:
+                inputs.verticalBarEdge = .trailing
+                let extent = ChromeRegionMetrics.standard.minimumTarget
+                    + 2 * ChromeRegionMetrics.standard.clusterSpacing
+                let bar = layoutGuide(for: .bar(onEdge: NSDirectionalRectEdge.trailing, extent: extent)).layoutFrame
+                if !bar.isEmpty {
+                    inputs.trailingBarFrame = directional(bar)
+                }
+            default:
+                inputs.verticalBarEdge = nil
+            }
+            for region in reservedRegions(kind: .occlusion) where region.isActive {
+                inputs.occlusions.append(directional(region.frame))
+            }
+            for region in reservedRegions(kind: .division) where region.isActive {
+                inputs.divisions.append(directional(region.frame))
+            }
+        }
+
+        if layoutContext.inputs != inputs {
+            layoutContext.inputs = inputs
+        }
+    }
+
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        guard let hit = super.hitTest(point, with: event), hit !== self else {
+            return nil
+        }
+        // SwiftUI glass controls hit-test as the hosting view itself, so the
+        // full-scene host would swallow every park touch. Only accept points
+        // on a placed control (with a small slop); everything else reaches SDL.
+        let frames = layoutContext?.hitFrames ?? []
+        guard frames.contains(where: { $0.insetBy(dx: -4, dy: -4).contains(point) }) else {
+            return nil
+        }
+        return hit
     }
 }

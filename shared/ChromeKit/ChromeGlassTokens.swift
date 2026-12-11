@@ -70,6 +70,11 @@ struct ChromeGlassTokens: Equatable {
         usesClearGlass ? .clear : .regular
     }
 
+    /// Glass for ordinary interactive controls (untinted).
+    var controlGlass: Glass {
+        glass.interactive()
+    }
+
     /// Glass for the single primary action (tinted, interactive).
     var primaryActionGlass: Glass {
         .regular.tint(primaryActionTint).interactive()

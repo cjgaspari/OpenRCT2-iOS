@@ -11,18 +11,12 @@ final class ParkChromeSession: NSObject {
     let model = ParkChromeModel()
     let scenarioModel = ScenarioPickerModel()
     let loadSaveModel = LoadSaveModel()
+    let layoutContext = ParkChromeLayoutContext()
     private let onAction: @convention(c) (Int32, Int32) -> Void
-    // Layout/hosting state is internal so ParkChromeLayout.swift can own layout.
-    var cameraHost: ParkChromeHostingController<BuildCluster>?
-    var statusHost: ParkChromeHostingController<ParkChromeStatusView>?
-    var pauseHost: ParkChromeHostingController<PauseSpeedMenu>?
-    var dockHost: ParkChromeHostingController<ParkChromeDockView>?
-    var scenarioHost: ModalHostingController<ScenarioPickerRootView>?
-    var loadSaveHost: ModalHostingController<LoadSaveRootView>?
-    var container: ParkChromePassThroughView?
-    var topConstraints: [NSLayoutConstraint] = []
-    var bottomConstraints: [NSLayoutConstraint] = []
-    var modalConstraints: [NSLayoutConstraint] = []
+    /// One pass-through host for the whole park chrome: status, pause/speed,
+    /// View/rotate, Build, and the sheet anchors.
+    private var host: ParkChromeHostingController<ParkChromeRootView>?
+    private var container: ParkChromePassThroughView?
 
     init(onAction: @escaping @convention(c) (Int32, Int32) -> Void) {
         self.onAction = onAction
@@ -35,9 +29,7 @@ final class ParkChromeSession: NSObject {
         }
         model.onChromeLayoutChanged = { [weak self] in
             DispatchQueue.main.async {
-                self?.applyTopLayout()
-                self?.applyBottomLayout()
-                self?.applyVisibility()
+                self?.container?.setNeedsLayout()
             }
         }
         scenarioModel.onPresentationChanged = { [weak self] in
@@ -61,76 +53,63 @@ final class ParkChromeSession: NSObject {
         detach()
 
         let container = ParkChromePassThroughView(frame: parent.bounds)
-        container.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         container.backgroundColor = .clear
         container.isOpaque = false
         container.translatesAutoresizingMaskIntoConstraints = false
-        parent.addSubview(container)
-        NSLayoutConstraint.activate([
-            container.leadingAnchor.constraint(equalTo: parent.leadingAnchor),
-            container.trailingAnchor.constraint(equalTo: parent.trailingAnchor),
-            container.topAnchor.constraint(equalTo: parent.topAnchor),
-            container.bottomAnchor.constraint(equalTo: parent.bottomAnchor),
-        ])
-
-        let parentController = parent.owningViewController
-        let statusHost = ParkChromeHostingController(rootView: ParkChromeStatusView(model: model))
-        let pauseHost = ParkChromeHostingController(rootView: PauseSpeedMenu(model: model))
-        let cameraHost = ParkChromeHostingController(rootView: BuildCluster(model: model))
-        let dockHost = ParkChromeHostingController(rootView: ParkChromeDockView(model: model))
-        let scenarioHost = ModalHostingController(rootView: ScenarioPickerRootView(model: scenarioModel))
-        let loadSaveHost = ModalHostingController(rootView: LoadSaveRootView(model: loadSaveModel))
-        install(statusHost, in: container, parent: parentController)
-        install(pauseHost, in: container, parent: parentController)
-        install(cameraHost, in: container, parent: parentController)
-        install(dockHost, in: container, parent: parentController)
-        install(scenarioHost, in: container, parent: parentController)
-        install(loadSaveHost, in: container, parent: parentController)
-
-        modalConstraints =
-            makeFullScreenConstraints(for: scenarioHost.view, in: container)
-            + makeFullScreenConstraints(for: loadSaveHost.view, in: container)
-        NSLayoutConstraint.activate(modalConstraints)
-
-        self.statusHost = statusHost
-        self.pauseHost = pauseHost
-        self.cameraHost = cameraHost
-        self.dockHost = dockHost
-        self.scenarioHost = scenarioHost
-        self.loadSaveHost = loadSaveHost
-        self.container = container
-        container.onLayoutEnvironmentChanged = { [weak self] in
-            self?.applyTopLayout()
-            self?.applyBottomLayout()
-            self?.applyVisibility()
+        container.layoutContext = layoutContext
+        container.swapBottomControls = { [weak self] in
+            self?.model.swapBottomControls ?? false
         }
-        applyTopLayout()
-        applyBottomLayout()
+        parent.addSubview(container)
+        pinEdges(of: container, to: parent)
+
+        let host = ParkChromeHostingController(rootView: ParkChromeRootView(
+            model: model,
+            scenarioModel: scenarioModel,
+            loadSaveModel: loadSaveModel,
+            layout: layoutContext))
+        let parentController = parent.owningViewController
+        host.view.translatesAutoresizingMaskIntoConstraints = false
+        if let parentController {
+            parentController.addChild(host)
+        }
+        container.addSubview(host.view)
+        pinEdges(of: host.view, to: container)
+        if let parentController {
+            host.didMove(toParent: parentController)
+        }
+
+        self.host = host
+        self.container = container
+        container.setNeedsLayout()
         applyVisibility()
         bringToFront()
     }
 
     func detach() {
-        NSLayoutConstraint.deactivate(topConstraints)
-        NSLayoutConstraint.deactivate(bottomConstraints)
-        NSLayoutConstraint.deactivate(modalConstraints)
-        topConstraints = []
-        bottomConstraints = []
-        modalConstraints = []
-        detachHost(statusHost)
-        detachHost(pauseHost)
-        detachHost(cameraHost)
-        detachHost(dockHost)
-        detachHost(scenarioHost)
-        detachHost(loadSaveHost)
+        if let host {
+            host.willMove(toParent: nil)
+            host.view.removeFromSuperview()
+            host.removeFromParent()
+        }
         container?.removeFromSuperview()
-        statusHost = nil
-        pauseHost = nil
-        cameraHost = nil
-        dockHost = nil
-        scenarioHost = nil
-        loadSaveHost = nil
+        host = nil
         container = nil
+    }
+
+    private func pinEdges(of view: UIView, to parent: UIView) {
+        NSLayoutConstraint.activate([
+            view.leadingAnchor.constraint(equalTo: parent.leadingAnchor),
+            view.trailingAnchor.constraint(equalTo: parent.trailingAnchor),
+            view.topAnchor.constraint(equalTo: parent.topAnchor),
+            view.bottomAnchor.constraint(equalTo: parent.bottomAnchor),
+        ])
+    }
+
+    private func applyVisibility() {
+        let visible = model.isParkOpen || scenarioModel.isPresented || loadSaveModel.isPresented
+        container?.isHidden = !visible
+        container?.isUserInteractionEnabled = visible
     }
 
     func setParkOpen(_ open: Bool) {
