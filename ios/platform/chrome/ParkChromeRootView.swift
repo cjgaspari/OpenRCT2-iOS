@@ -233,3 +233,57 @@ private struct ClearListBackground: ViewModifier {
         content.scrollContentBackground(.hidden)
     }
 }
+
+/// Inert anchor that presents the shared ChromeKit scenario browser as a
+/// native medium sheet, so it reads like the View/Build tools rather than
+/// covering the whole scene.
+struct ScenarioPickerRootView: View {
+    @Bindable var model: ScenarioPickerModel
+
+    var body: some View {
+        Color.clear
+            .allowsHitTesting(false)
+            .sheet(isPresented: engineDrivenPresentation(model.isPresented, cancel: model.cancel)) {
+                ScenarioPickerBrowser(model: model)
+                    .modifier(ChromeBrowserSheet())
+            }
+    }
+}
+
+/// Inert anchor for the shared ChromeKit load/save browser sheet.
+struct LoadSaveRootView: View {
+    @Bindable var model: LoadSaveModel
+
+    var body: some View {
+        Color.clear
+            .allowsHitTesting(false)
+            .sheet(isPresented: engineDrivenPresentation(model.isPresented, cancel: model.cancel)) {
+                LoadSaveBrowser(model: model)
+                    .modifier(ChromeBrowserSheet())
+            }
+    }
+}
+
+/// Routes a user swipe-dismiss through the engine cancel path while the engine
+/// stays the source of truth for presentation.
+private func engineDrivenPresentation(_ isPresented: Bool, cancel: @escaping () -> Void) -> Binding<Bool> {
+    Binding(
+        get: { isPresented },
+        set: { newValue in
+            if !newValue, isPresented {
+                cancel()
+            }
+        }
+    )
+}
+
+/// Medium/large page sheet: works in portrait and landscape on iPhone and iPad.
+private struct ChromeBrowserSheet: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+            .presentationContentInteraction(.scrolls)
+            .presentationSizing(.page)
+    }
+}
