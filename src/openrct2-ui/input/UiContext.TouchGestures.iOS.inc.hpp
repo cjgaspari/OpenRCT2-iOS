@@ -7,6 +7,68 @@
 // identical while moving the iOS gesture classifier out of UiContext.cpp.
 
 #if defined(__APPLE__) && defined(__MACH__) && TARGET_OS_IOS
+    constexpr static int32_t kTouchDragThreshold = 8;
+    constexpr static int32_t kTouchOneFingerPanThreshold = 10;
+    constexpr static int32_t kTouchPanStartThreshold = 3;
+    constexpr static int32_t kTouchConstructionPanStartThreshold = 12;
+    constexpr static int32_t kTouchRemovalPanStartThreshold = 10;
+    constexpr static int32_t kTouchRemovalDragThreshold = 6;
+    constexpr static float kTouchPinchThreshold = 24.0f;
+    constexpr static float kTouchPinchSpanRatio = 0.12f;
+    constexpr static float kTouchPinchDominance = 1.5f;
+    constexpr static float kTouchPanSensitivity = 0.5f;
+    constexpr static float kTouchZoomStep = 20.0f;
+    constexpr static uint32_t kTouchLongPressTimeout = 500;
+    constexpr static int32_t kTouchToolTapDistance = 32;
+    constexpr static int32_t kTrackpadViewportWheelStep = 4;
+    constexpr static uint32_t kTouchPaintHoldTimeout = 350;
+    constexpr static float kTouchRotationThreshold = 0.26179939f;
+    constexpr static float kTouchRotationStep = 0.52359878f;
+    constexpr static float kTouchRotationDominance = 1.5f;
+
+    constexpr static uint32_t kTouchToolDoubleTapTimeout = 390;
+
+    enum class TouchGestureMode
+    {
+        none,
+        singlePending,
+        singleDrag,
+        singlePan,
+        longPressFired,
+        multiPending,
+        multiPan,
+        multiPinch,
+        multiRotate,
+        multiRemove,
+        suppressed,
+    };
+
+    struct TouchPoint
+    {
+        SDL_FingerID id = -1;
+        ScreenCoordsXY position{};
+        bool active = false;
+    };
+
+    TouchPoint _primaryTouch;
+    TouchPoint _secondaryTouch;
+    TouchGestureMode _touchGestureMode = TouchGestureMode::none;
+    ScreenCoordsXY _touchGestureStart{};
+    ScreenCoordsXY _touchLastCentroid{};
+    float _touchPanCursorX = 0;
+    float _touchPanCursorY = 0;
+    float _touchGestureStartSpan = 0;
+    float _touchLastSpan = 0;
+    float _touchPinchAccumulator = 0;
+    uint32_t _touchGestureStartTimestamp = 0;
+    ScreenCoordsXY _lastTouchToolTap{};
+    uint32_t _lastTouchToolTapTimestamp = 0;
+    int32_t _trackpadViewportWheelAccumulator = 0;
+    float _touchGestureStartAngle = 0;
+    float _touchLastAngle = 0;
+    float _touchRotationAccumulator = 0;
+    ScreenCoordsXY _touchLastRemovePosition{};
+
     ScreenCoordsXY GetTouchPosition(const SDL_TouchFingerEvent& event) const
     {
         return { static_cast<int32_t>(event.x * _width), static_cast<int32_t>(event.y * _height) };
@@ -248,7 +310,7 @@
 
         const int64_t tapDistanceSquared = kTouchToolTapDistance * kTouchToolTapDistance;
         const bool isDoubleTap = _lastTouchToolTapTimestamp != 0
-            && event.timestamp - _lastTouchToolTapTimestamp < kTouchDoubleTimeout
+            && event.timestamp - _lastTouchToolTapTimestamp < kTouchToolDoubleTapTimeout
             && GetTouchDistanceSquared(position, _lastTouchToolTap) <= tapDistanceSquared;
         if (isDoubleTap)
         {
@@ -624,5 +686,39 @@
         {
             FireTouchLongPress(_primaryTouch.position);
         }
+    }
+
+    // OnResize preamble: resolve the UIKit canvas size and reject 0x0 or
+    // duplicate sizes that arrive during rotation. False skips the resize.
+    bool PrepareIosResize(int32_t& width, int32_t& height)
+    {
+        // Config, SDL_CreateWindow, and SIZE_CHANGED can disagree with UIKit
+        // during rotation. Prefer the window scene size, not SDL_GetWindowSize:
+        // a SwiftUI Menu becomes the key window and reports a portrait frame.
+        if (_window != nullptr)
+        {
+            RestoreIosCanvasFrame();
+            const IosSafeArea canvas = GetIosSafeArea();
+            if (canvas.windowWidth > 0 && canvas.windowHeight > 0)
+            {
+                width = canvas.windowWidth;
+                height = canvas.windowHeight;
+            }
+            else
+            {
+                int32_t liveWidth = 0;
+                int32_t liveHeight = 0;
+                SDL_GetWindowSize(_window, &liveWidth, &liveHeight);
+                if (liveWidth > 0 && liveHeight > 0)
+                {
+                    width = liveWidth;
+                    height = liveHeight;
+                }
+            }
+        }
+        // SIZE_CHANGED can arrive at 0x0 during rotation; skip that and duplicates.
+        const int32_t newWidth = static_cast<int32_t>(width / Config::Get().general.windowScale);
+        const int32_t newHeight = static_cast<int32_t>(height / Config::Get().general.windowScale);
+        return !(newWidth <= 0 || newHeight <= 0 || (newWidth == _width && newHeight == _height));
     }
 #endif

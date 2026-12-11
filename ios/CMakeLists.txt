@@ -64,7 +64,7 @@ target_link_options(openrct2-touch PRIVATE
 # symbols.
 if (CMAKE_GENERATOR STREQUAL "Xcode")
     target_link_options(openrct2-touch PRIVATE
-        "LINKER:-force_load,$<TARGET_FILE:openrct2-ui>")
+        "LINKER:-force_load,$<TARGET_FILE:openrct2>")
 else ()
     add_custom_command(TARGET openrct2-touch POST_BUILD
         COMMAND "${CMAKE_COMMAND}" -E copy_if_different

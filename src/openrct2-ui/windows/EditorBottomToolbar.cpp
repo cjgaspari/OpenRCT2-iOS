@@ -9,7 +9,6 @@
 
 #include "../interface/Theme.h"
 
-#include <openrct2-ui/interface/MobileChromePolicy.h>
 #include <openrct2-ui/interface/Widget.h>
 #include <openrct2-ui/interface/Window.h>
 #include <openrct2-ui/windows/Windows.h>
@@ -31,14 +30,12 @@
 #include <openrct2/windows/Intent.h>
 #include <string>
 
-#if defined(__APPLE__) && defined(__MACH__)
-    #include <TargetConditionals.h>
-#endif
-
 using namespace OpenRCT2::Drawing;
 
 namespace OpenRCT2::Ui::Windows
 {
+    static constexpr int32_t kToolbarHeight = 32;
+
     enum WindowEditorBottomToolbarWidgetIdx : WidgetIndex
     {
         WIDX_PREVIOUS_IMAGE,       // 1
@@ -458,12 +455,6 @@ namespace OpenRCT2::Ui::Windows
      */
     WindowBase* EditorBottomToolbarOpen()
     {
-        if (!OpenRCT2::Ui::ShouldCreateDesktopChromeWindows())
-        {
-            return nullptr;
-        }
-
-        static constexpr int32_t kToolbarHeight = 32;
         auto* windowMgr = GetWindowManager();
         auto* window = windowMgr->Create<EditorBottomToolbarWindow>(
             WindowClass::bottomToolbar, ScreenCoordsXY(0, ContextGetHeight() - kToolbarHeight),

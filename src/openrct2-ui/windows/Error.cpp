@@ -8,6 +8,7 @@
  *****************************************************************************/
 
 #include <algorithm>
+#include <openrct2-ui/interface/NativeWindowHooks.h>
 #include <openrct2-ui/interface/Widget.h>
 #include <openrct2-ui/interface/Window.h>
 #include <openrct2-ui/windows/Windows.h>
@@ -21,13 +22,6 @@
 #include <openrct2/interface/Screenshot.h>
 #include <openrct2/localisation/Formatting.h>
 #include <openrct2/ui/WindowManager.h>
-
-#if defined(__APPLE__) && defined(__MACH__)
-    #include <TargetConditionals.h>
-#endif
-#if defined(__APPLE__) && defined(__MACH__) && TARGET_OS_OSX
-extern "C" void OpenRCT2MacNativeErrorToast(const char* message);
-#endif
 
 namespace OpenRCT2::Ui::Windows
 {
@@ -129,32 +123,8 @@ namespace OpenRCT2::Ui::Windows
             return nullptr;
         }
 
-#if defined(__APPLE__) && defined(__MACH__) && TARGET_OS_OSX
-        // CJ HIG 3A: errors share bottom-center Liquid Glass toast with news.
-        {
-            std::string plain;
-            plain.reserve(buffer.size());
-            for (size_t i = 0; i < buffer.size();)
-            {
-                if (buffer[i] == '{')
-                {
-                    auto end = buffer.find('}', i);
-                    if (end != std::string::npos)
-                    {
-                        i = end + 1;
-                        continue;
-                    }
-                }
-                plain.push_back(buffer[i]);
-                ++i;
-            }
-            while (!plain.empty() && (plain.front() == '\n' || plain.front() == ' '))
-                plain.erase(plain.begin());
-            Audio::Play(Audio::SoundId::error, 100, ContextGetWidth() / 2);
-            OpenRCT2MacNativeErrorToast(plain.c_str());
+        if (NativeErrorToast(buffer))
             return nullptr;
-        }
-#endif
 
         // Close any existing error windows if they exist.
         auto* windowMgr = GetWindowManager();

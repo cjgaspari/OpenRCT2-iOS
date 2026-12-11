@@ -10,9 +10,10 @@ branch="$(git branch --show-current)"
 if [[ -z "$branch" && "${GITHUB_ACTIONS:-}" == "true" ]]; then
     branch="${GITHUB_HEAD_REF:-${GITHUB_REF_NAME:-}}"
 fi
-# research/* is allowed for fork-only experiments (e.g. Mac Liquid Glass).
-if [[ "$branch" != "ipad" && "$branch" != touch/* && "$branch" != research/* ]]; then
-    printf 'ERROR: unsafe branch %s; use ipad, touch/*, or research/*\n' "$branch" >&2
+# develop is a pure upstream mirror; fork work lives on research/* and the
+# short-lived touch/*, refactor/* and sync/* branches merged into them.
+if [[ "$branch" != research/* && "$branch" != touch/* && "$branch" != refactor/* && "$branch" != sync/* ]]; then
+    printf 'ERROR: unsafe branch %s; use research/*, touch/*, refactor/*, or sync/*\n' "$branch" >&2
     failures=$((failures + 1))
 fi
 

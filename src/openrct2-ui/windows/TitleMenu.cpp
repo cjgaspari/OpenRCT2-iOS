@@ -7,13 +7,6 @@
  * OpenRCT2 is licensed under the GNU General Public License version 3.
  *****************************************************************************/
 
-#if defined(__APPLE__) && defined(__MACH__)
-    #include <TargetConditionals.h>
-    #if TARGET_OS_OSX
-        #include "../../../macos/platform/MacNativeUI.h"
-    #endif
-#endif
-
 #include <openrct2-ui/interface/Dropdown.h>
 #include <openrct2-ui/interface/Widget.h>
 #include <openrct2-ui/interface/Window.h>
@@ -284,11 +277,6 @@ namespace OpenRCT2::Ui::Windows
      */
     WindowBase* TitleMenuOpen()
     {
-#if defined(__APPLE__) && defined(__MACH__) && TARGET_OS_OSX
-        // UI Lab titleStartup: native Mac title chrome when enabled.
-        if (OpenRCT2MacUINativeEnabled("titleStartup"))
-            return nullptr;
-#endif
         const uint16_t windowHeight = kMenuButtonDims.height + kUpdateButtonDims.height;
 
         auto* windowMgr = GetWindowManager();

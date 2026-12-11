@@ -159,7 +159,17 @@ capture_frame() {
     local raw_path="$2"
     local output_path="$3"
 
-    xcrun simctl io "$udid" screenshot "$raw_path"
+    local shot_log display
+    if ! shot_log="$(xcrun simctl io "$udid" screenshot "$raw_path" 2>&1)"; then
+        # Multi-display simulators (iPhone Duo) need an explicit display; use
+        # the one simctl marks "(primary)", i.e. the lit outer screen.
+        display="$(printf '%s\n' "$shot_log" | awk '/--display=[0-9]+ .*\(primary\)/ { sub(/.*--display=/, ""); print $1; exit }')"
+        if [[ -z "$display" ]]; then
+            printf '%s\n' "$shot_log" >&2
+            return 1
+        fi
+        xcrun simctl io "$udid" screenshot --display="$display" "$raw_path"
+    fi
     ditto "$raw_path" "$output_path"
 }
 

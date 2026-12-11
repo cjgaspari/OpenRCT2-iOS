@@ -7,6 +7,7 @@
  * OpenRCT2 is licensed under the GNU General Public License version 3.
  *****************************************************************************/
 
+#include <openrct2-ui/interface/NativeWindowHooks.h>
 #include <openrct2-ui/interface/Widget.h>
 #include <openrct2-ui/interface/Window.h>
 #include <openrct2-ui/windows/Windows.h>
@@ -15,13 +16,6 @@
 #include <openrct2/drawing/Text.h>
 #include <openrct2/network/Network.h>
 #include <openrct2/ui/WindowManager.h>
-
-#if defined(__APPLE__) && defined(__MACH__)
-    #include <TargetConditionals.h>
-#endif
-#if defined(__APPLE__) && defined(__MACH__) && TARGET_OS_OSX
-    #include "MacNativeUI.h"
-#endif
 
 namespace OpenRCT2::Ui::Windows
 {
@@ -134,12 +128,8 @@ namespace OpenRCT2::Ui::Windows
     WindowBase* NetworkStatusOpen(const std::string& text, CloseCallback onClose)
     {
         ContextForceCloseWindowByClass(WindowClass::progressWindow);
-
-#if defined(__APPLE__) && defined(__MACH__) && TARGET_OS_OSX
-        (void)onClose;
-        if (OpenRCT2MacNativeNetworkStatusPresent(text.c_str()))
+        if (NativeNetworkStatusOpen(text))
             return nullptr;
-#endif
 
         auto* windowMgr = GetWindowManager();
 
@@ -164,9 +154,7 @@ namespace OpenRCT2::Ui::Windows
     // force close
     void WindowNetworkStatusClose()
     {
-#if defined(__APPLE__) && defined(__MACH__) && TARGET_OS_OSX
-        OpenRCT2MacNativeNetworkStatusClose();
-#endif
+        NativeNetworkStatusClose();
         auto* windowMgr = GetWindowManager();
         auto window = windowMgr->FindByClass(WindowClass::networkStatus);
         if (window == nullptr)
