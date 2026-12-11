@@ -27,6 +27,7 @@
     #include <openrct2/core/FileStream.h>
     #include <openrct2/core/Json.hpp>
     #include <openrct2/drawing/Drawing.h>
+    #include <openrct2/drawing/Palette.h>
     #include <openrct2/localisation/Formatter.h>
     #include <openrct2/localisation/Formatting.h>
     #include <openrct2/localisation/StringIds.h>
@@ -309,7 +310,7 @@ namespace OpenRCT2::Ui
             for (size_t index = 0; index < pixelCount; ++index)
             {
                 const auto paletteIndex = static_cast<uint8_t>(image->pixels[index]);
-                const auto& colour = gPalette[paletteIndex];
+                const auto& colour = Drawing::gPalette[paletteIndex];
                 rgba[(index * 4) + 0] = colour.red;
                 rgba[(index * 4) + 1] = colour.green;
                 rgba[(index * 4) + 2] = colour.blue;

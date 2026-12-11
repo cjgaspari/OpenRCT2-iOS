@@ -45,10 +45,13 @@
 #include <openrct2/core/EnumUtils.hpp>
 #include <openrct2/core/File.h>
 #include <openrct2/drawing/Drawing.h>
+#include <openrct2/drawing/Drawing.Screen.h>
+#include <openrct2/drawing/Palette.h>
 #include <openrct2/entity/Peep.h>
 #include <openrct2/localisation/Currency.h>
 #include <openrct2/ui/WindowManager.h>
 #include <openrct2/interface/Viewport.h>
+#include "MacViewportFlagBits.h"
 #include <openrct2/network/Network.h>
 #include <openrct2/object/ObjectManager.h>
 #include <openrct2/paint/Paint.h>
@@ -162,7 +165,7 @@ void OpenRCT2MacNativeDebugPaintSet(int32_t flag, bool value)
         default:
             return;
     }
-    GfxInvalidateScreen();
+    OpenRCT2::Drawing::GfxInvalidateScreen();
 }
 
 static uint32_t MapViewportToMac(uint32_t wflags)
@@ -262,7 +265,7 @@ uint32_t OpenRCT2MacNativeTransparencyGet(void)
     auto* w = WindowGetMain();
     if (w == nullptr || w->viewport == nullptr)
         return 0;
-    return MapViewportToMac(w->viewport->flags);
+    return MapViewportToMac(w->viewport->flags.holder);
 }
 
 bool OpenRCT2MacNativeViewMenuIsChecked(int32_t ddidx)
@@ -272,7 +275,7 @@ bool OpenRCT2MacNativeViewMenuIsChecked(int32_t ddidx)
     if (w == nullptr || w->viewport == nullptr)
         return false;
 
-    const auto flags = w->viewport->flags;
+    const auto flags = w->viewport->flags.holder;
     switch (ddidx)
     {
         case 0: // DDIDX_UNDERGROUND_INSIDE
@@ -321,7 +324,7 @@ void OpenRCT2MacNativeTransparencyToggle(uint32_t flag)
     if (w == nullptr || w->viewport == nullptr)
         return;
 
-    uint32_t wflags = w->viewport->flags;
+    uint32_t wflags = w->viewport->flags.holder;
     const uint32_t vpFlag = MacFlagToViewport(flag);
     if (vpFlag == 0)
         return;
@@ -339,10 +342,10 @@ void OpenRCT2MacNativeTransparencyToggle(uint32_t flag)
         wflags ^= vpFlag;
     }
 
-    if (w->viewport->flags == wflags)
+    if (w->viewport->flags.holder == wflags)
         return;
 
-    w->viewport->flags = wflags;
+    w->viewport->flags.holder = wflags;
     w->invalidate();
 
     Config::Get().general.invisibleRides = wflags & VIEWPORT_FLAG_INVISIBLE_RIDES;
@@ -423,7 +426,7 @@ bool OpenRCT2MacNativeFireStaffPresent(uint16_t peepId)
 {
     if (!OpenRCT2MacUINativeEnabled("alerts"))
         return false;
-    auto* peep = getGameState().entities.TryGetEntity<Peep>(EntityId::FromUnderlying(peepId));
+    auto* peep = getGameState().entities.tryGetEntity<Peep>(EntityId::FromUnderlying(peepId));
     if (peep == nullptr)
         return false;
 
@@ -642,7 +645,7 @@ bool OpenRCT2MacNativeViewClippingPresent(void)
 bool OpenRCT2MacNativeViewClippingGetEnabled(void)
 {
     auto* w = WindowGetMain();
-    return w != nullptr && w->viewport != nullptr && (w->viewport->flags & VIEWPORT_FLAG_CLIP_VIEW);
+    return w != nullptr && w->viewport != nullptr && (w->viewport->flags.holder & VIEWPORT_FLAG_CLIP_VIEW);
 }
 
 void OpenRCT2MacNativeViewClippingSetEnabled(bool enabled)
@@ -651,16 +654,16 @@ void OpenRCT2MacNativeViewClippingSetEnabled(bool enabled)
     if (w == nullptr || w->viewport == nullptr)
         return;
     if (enabled)
-        w->viewport->flags |= VIEWPORT_FLAG_CLIP_VIEW;
+        w->viewport->flags.holder |= VIEWPORT_FLAG_CLIP_VIEW;
     else
-        w->viewport->flags &= ~VIEWPORT_FLAG_CLIP_VIEW;
+        w->viewport->flags.holder &= ~VIEWPORT_FLAG_CLIP_VIEW;
     w->invalidate();
 }
 
 bool OpenRCT2MacNativeViewClippingGetSeeThrough(void)
 {
     auto* w = WindowGetMain();
-    return w != nullptr && w->viewport != nullptr && (w->viewport->flags & VIEWPORT_FLAG_CLIP_VIEW_SEE_THROUGH);
+    return w != nullptr && w->viewport != nullptr && (w->viewport->flags.holder & VIEWPORT_FLAG_CLIP_VIEW_SEE_THROUGH);
 }
 
 void OpenRCT2MacNativeViewClippingSetSeeThrough(bool enabled)
@@ -669,9 +672,9 @@ void OpenRCT2MacNativeViewClippingSetSeeThrough(bool enabled)
     if (w == nullptr || w->viewport == nullptr)
         return;
     if (enabled)
-        w->viewport->flags |= VIEWPORT_FLAG_CLIP_VIEW_SEE_THROUGH;
+        w->viewport->flags.holder |= VIEWPORT_FLAG_CLIP_VIEW_SEE_THROUGH;
     else
-        w->viewport->flags &= ~VIEWPORT_FLAG_CLIP_VIEW_SEE_THROUGH;
+        w->viewport->flags.holder &= ~VIEWPORT_FLAG_CLIP_VIEW_SEE_THROUGH;
     w->invalidate();
 }
 
@@ -695,7 +698,7 @@ void OpenRCT2MacNativeViewClippingClearSelection(void)
 {
     gClipSelectionA = { 0, 0 };
     gClipSelectionB = { kMaximumMapSizeBig - 1, kMaximumMapSizeBig - 1 };
-    GfxInvalidateScreen();
+    OpenRCT2::Drawing::GfxInvalidateScreen();
 }
 
 bool OpenRCT2MacNativeAssetPacksPresent(void)
@@ -1539,11 +1542,11 @@ namespace
             return;
 
         const auto pattern = Path::Combine(dir, "*.park");
-        auto scanner = Path::ScanDirectory(pattern, false);
-        while (scanner->Next())
+        auto scanner = Path::scanDirectory(pattern, false);
+        while (scanner->next())
         {
             MacSaveFileRow row;
-            row.path = scanner->GetPath();
+            row.path = scanner->getPath();
             row.name = Path::GetFileNameWithoutExtension(row.path);
             row.modified = Platform::FileGetModifiedTime(row.path.c_str());
             row.date = Platform::FormatShortDate(row.modified) + " " + Platform::FormatTime(row.modified);
@@ -1693,7 +1696,7 @@ namespace
         for (size_t index = 0; index < pixelCount; ++index)
         {
             const auto paletteIndex = static_cast<uint8_t>(image->pixels[index]);
-            const auto& colour = gPalette[paletteIndex];
+            const auto& colour = OpenRCT2::Drawing::gPalette[paletteIndex];
             rgba[(index * 4) + 0] = colour.red;
             rgba[(index * 4) + 1] = colour.green;
             rgba[(index * 4) + 2] = colour.blue;
@@ -1926,7 +1929,7 @@ namespace
     void MacNewsRebuild()
     {
         gMacNewsRows.clear();
-        for (const auto& newsItem : getGameState().newsItems.getArchived())
+        for (const auto& newsItem : getGameState().park.newsItems.archive)
         {
             MacNewsRow row;
             Formatter ft;
@@ -2086,14 +2089,15 @@ extern "C" void OpenRCT2MacUINotifySurfaceChanged(const char* surfaceId)
         if (OpenRCT2MacShouldCreateDesktopChromeWindows())
         {
             ContextOpenWindow(WindowClass::topToolbar);
-            ContextOpenWindow(WindowClass::bottomToolbar);
+            ContextOpenWindow(WindowClass::gameStatusBar);
             ContextOpenWindow(WindowClass::parkInfoPanel);
             ContextOpenWindow(WindowClass::dateInfoPanel);
         }
         else
         {
             windowMgr->CloseByClass(WindowClass::topToolbar);
-            windowMgr->CloseByClass(WindowClass::bottomToolbar);
+            windowMgr->CloseByClass(WindowClass::gameStatusBar);
+            windowMgr->CloseByClass(WindowClass::newsTicker);
             windowMgr->CloseByClass(WindowClass::parkInfoPanel);
             windowMgr->CloseByClass(WindowClass::dateInfoPanel);
         }

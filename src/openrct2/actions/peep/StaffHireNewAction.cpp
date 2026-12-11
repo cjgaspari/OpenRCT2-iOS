@@ -77,7 +77,7 @@ namespace OpenRCT2::GameActions
             return Result(Status::invalidParameters, STR_CANT_HIRE_NEW_STAFF, STR_ERR_VALUE_OUT_OF_RANGE);
         }
 
-        if (gameState.entities.GetNumFreeEntities() < 400)
+        if (gameState.entities.getNumFreeEntities() < 400)
         {
             return Result(Status::noFreeElements, STR_CANT_HIRE_NEW_STAFF, STR_TOO_MANY_PEOPLE_IN_GAME);
         }
@@ -92,7 +92,7 @@ namespace OpenRCT2::GameActions
             }
         }
 
-        Staff* newPeep = gameState.entities.CreateEntity<Staff>();
+        Staff* newPeep = gameState.entities.createEntity<Staff>();
         if (newPeep == nullptr)
         {
             // Too many peeps exist already.
@@ -102,13 +102,13 @@ namespace OpenRCT2::GameActions
         if (execute == false)
         {
             // In query we just want to see if we can obtain a sprite slot.
-            gameState.entities.EntityRemove(newPeep);
+            gameState.entities.entityRemove(newPeep);
 
             res.setData(StaffHireNewActionResult{ EntityId::GetNull() });
         }
         else
         {
-            newPeep->windowInvalidateFlags = 0;
+            newPeep->windowInvalidateFlags = {};
             newPeep->action = PeepActionType::walking;
             newPeep->specialSprite = 0;
             newPeep->animationImageIdOffset = 0;
@@ -279,11 +279,7 @@ namespace OpenRCT2::GameActions
             {
                 auto rand = ScenarioRandMax(static_cast<uint32_t>(park.entrances.size()));
                 const auto& entrance = park.entrances[rand];
-                auto dir = entrance.direction;
-                newLocation = entrance;
-                // TODO: Replace with CoordsDirectionDelta
-                newLocation.x += 16 + ((dir & 1) == 0 ? ((dir & 2) ? 32 : -32) : 0);
-                newLocation.y += 16 + ((dir & 1) == 1 ? ((dir & 2) ? -32 : 32) : 0);
+                newLocation = entrance + CoordsDirectionDelta[entrance.direction] + CoordsXY{ 16, 16 };
             }
             else
             {

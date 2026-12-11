@@ -38,9 +38,10 @@
     #include <openrct2/actions/general/PauseToggleAction.h>
     #include <openrct2/audio/Audio.h>
     #include <openrct2/config/Config.h>
-    #include <openrct2/interface/Chat.h>
+    #include <openrct2-ui/interface/Chat.h>
     #include <openrct2/interface/Screenshot.h>
     #include <openrct2/interface/Viewport.h>
+    #include "MacViewportFlagBits.h"
     #include <openrct2/interface/Window.h>
     #include <openrct2/network/Network.h>
     #include <openrct2/ui/WindowManager.h>
@@ -284,7 +285,7 @@ namespace OpenRCT2::Ui
                 gMacChromeSession, (gGamePaused & GAME_PAUSED_NORMAL) != 0, Audio::gGameSoundsOff, gGameSpeed);
 
             // Bottom-center Liquid Glass news toast (replaces suppressed bottom toolbar ticker).
-            auto* newsItem = News::GetItem(0);
+            auto* newsItem = getGameState().park.newsItems.getActiveMessage();
             if (newsItem != nullptr && !newsItem->isEmpty() && !newsItem->text.empty())
             {
                 const auto plain = StripFormatCodes(newsItem->text);
@@ -376,50 +377,50 @@ namespace OpenRCT2::Ui
             switch (dropdownIndex)
             {
                 case DDIDX_UNDERGROUND_INSIDE:
-                    w->viewport->flags ^= VIEWPORT_FLAG_UNDERGROUND_INSIDE;
+                    w->viewport->flags.holder ^= VIEWPORT_FLAG_UNDERGROUND_INSIDE;
                     break;
                 case DDIDX_TRANSPARENT_WATER:
                     Config::Get().general.transparentWater ^= 1;
                     Config::Save();
                     break;
                 case DDIDX_HIDE_BASE:
-                    w->viewport->flags ^= VIEWPORT_FLAG_HIDE_BASE;
+                    w->viewport->flags.holder ^= VIEWPORT_FLAG_HIDE_BASE;
                     break;
                 case DDIDX_HIDE_VERTICAL:
-                    w->viewport->flags ^= VIEWPORT_FLAG_HIDE_VERTICAL;
+                    w->viewport->flags.holder ^= VIEWPORT_FLAG_HIDE_VERTICAL;
                     break;
                 case DDIDX_HIDE_RIDES:
-                    w->viewport->flags ^= VIEWPORT_FLAG_HIDE_RIDES;
+                    w->viewport->flags.holder ^= VIEWPORT_FLAG_HIDE_RIDES;
                     break;
                 case DDIDX_HIDE_VEHICLES:
-                    w->viewport->flags ^= VIEWPORT_FLAG_HIDE_VEHICLES;
+                    w->viewport->flags.holder ^= VIEWPORT_FLAG_HIDE_VEHICLES;
                     break;
                 case DDIDX_HIDE_VEGETATION:
-                    w->viewport->flags ^= VIEWPORT_FLAG_HIDE_VEGETATION;
+                    w->viewport->flags.holder ^= VIEWPORT_FLAG_HIDE_VEGETATION;
                     break;
                 case DDIDX_HIDE_SCENERY:
-                    w->viewport->flags ^= VIEWPORT_FLAG_HIDE_SCENERY;
+                    w->viewport->flags.holder ^= VIEWPORT_FLAG_HIDE_SCENERY;
                     break;
                 case DDIDX_HIDE_PATHS:
-                    w->viewport->flags ^= VIEWPORT_FLAG_HIDE_PATHS;
+                    w->viewport->flags.holder ^= VIEWPORT_FLAG_HIDE_PATHS;
                     break;
                 case DDIDX_HIDE_SUPPORTS:
-                    w->viewport->flags ^= VIEWPORT_FLAG_HIDE_SUPPORTS;
+                    w->viewport->flags.holder ^= VIEWPORT_FLAG_HIDE_SUPPORTS;
                     break;
                 case DDIDX_HIDE_GUESTS:
-                    w->viewport->flags ^= VIEWPORT_FLAG_HIDE_GUESTS;
+                    w->viewport->flags.holder ^= VIEWPORT_FLAG_HIDE_GUESTS;
                     break;
                 case DDIDX_HIDE_STAFF:
-                    w->viewport->flags ^= VIEWPORT_FLAG_HIDE_STAFF;
+                    w->viewport->flags.holder ^= VIEWPORT_FLAG_HIDE_STAFF;
                     break;
                 case DDIDX_LAND_HEIGHTS:
-                    w->viewport->flags ^= VIEWPORT_FLAG_LAND_HEIGHTS;
+                    w->viewport->flags.holder ^= VIEWPORT_FLAG_LAND_HEIGHTS;
                     break;
                 case DDIDX_TRACK_HEIGHTS:
-                    w->viewport->flags ^= VIEWPORT_FLAG_TRACK_HEIGHTS;
+                    w->viewport->flags.holder ^= VIEWPORT_FLAG_TRACK_HEIGHTS;
                     break;
                 case DDIDX_PATH_HEIGHTS:
-                    w->viewport->flags ^= VIEWPORT_FLAG_PATH_HEIGHTS;
+                    w->viewport->flags.holder ^= VIEWPORT_FLAG_PATH_HEIGHTS;
                     break;
                 case DDIDX_VIEW_CLIPPING:
                 {
@@ -427,11 +428,11 @@ namespace OpenRCT2::Ui
                     if (windowMgr->FindByClass(WindowClass::viewClipping) == nullptr)
                         ContextOpenWindow(WindowClass::viewClipping);
                     else
-                        w->viewport->flags ^= VIEWPORT_FLAG_CLIP_VIEW;
+                        w->viewport->flags.holder ^= VIEWPORT_FLAG_CLIP_VIEW;
                     break;
                 }
                 case DDIDX_HIGHLIGHT_PATH_ISSUES:
-                    w->viewport->flags ^= VIEWPORT_FLAG_HIGHLIGHT_PATH_ISSUES;
+                    w->viewport->flags.holder ^= VIEWPORT_FLAG_HIGHLIGHT_PATH_ISSUES;
                     break;
                 case DDIDX_TRANSPARENCY:
                     ContextOpenWindow(WindowClass::transparency);
@@ -488,13 +489,13 @@ namespace OpenRCT2::Ui
 
             if (code == kMacToastSubjectAction)
             {
-                if (auto* newsItem = News::GetItem(0); newsItem != nullptr && !newsItem->isEmpty())
+                if (auto* newsItem = getGameState().park.newsItems.getActiveMessage(); newsItem != nullptr && !newsItem->isEmpty())
                     News::OpenSubject(newsItem->type, static_cast<int32_t>(newsItem->assoc));
                 return;
             }
             if (code == kMacToastLocateAction)
             {
-                if (auto* newsItem = News::GetItem(0); newsItem != nullptr && !newsItem->isEmpty())
+                if (auto* newsItem = getGameState().park.newsItems.getActiveMessage(); newsItem != nullptr && !newsItem->isEmpty())
                 {
                     auto subjectLoc = News::GetSubjectLocation(newsItem->type, static_cast<int32_t>(newsItem->assoc));
                     if (subjectLoc.has_value())

@@ -9,9 +9,9 @@
 
 #include "WindowManager.h"
 
+#include "interface/Chat.h"
 #include "interface/FileBrowser.h"
 #include "interface/MobileChromePolicy.h"
-#include "interface/NativeWindowHooks.h"
 #include "interface/Theme.h"
 #include "interface/Window.h"
 #include "ride/VehicleSounds.h"
@@ -29,7 +29,7 @@
 #include <openrct2/config/Config.h>
 #include <openrct2/core/Console.hpp>
 #include <openrct2/core/Guard.hpp>
-#include <openrct2/drawing/Drawing.h>
+#include <openrct2/drawing/NewDrawing.h>
 #include <openrct2/interface/Viewport.h>
 #include <openrct2/ride/Ride.h>
 #include <openrct2/ride/RideConstruction.h>
@@ -68,8 +68,8 @@ public:
         {
             case WindowClass::about:
                 return AboutOpen();
-            case WindowClass::bottomToolbar:
-                return GameBottomToolbarOpen();
+            case WindowClass::gameStatusBar:
+                return gameStatusBarOpen();
             case WindowClass::changelog:
                 return openView(WindowView::changelog);
             case WindowClass::cheats:
@@ -166,6 +166,10 @@ public:
                 return AssetPacksOpen();
             case WindowClass::editorParkEntrance:
                 return EditorParkEntranceOpen();
+            case WindowClass::editorStepController:
+                return editorStepControllerOpen();
+            case WindowClass::editorStatusLine:
+                return editorStatusLineOpen();
             default:
                 Console::Error::WriteLine("Unhandled window class (%d)", wc);
                 return nullptr;
@@ -174,8 +178,6 @@ public:
 
     WindowBase* openView(WindowView view) override
     {
-        if (IsWindowViewSuppressed(view))
-            return nullptr;
         switch (view)
         {
             case WindowView::parkAwards:
@@ -186,20 +188,12 @@ public:
                 return ParkObjectiveOpen();
             case WindowView::parkGuests:
                 return ParkGuestsOpen();
-            case WindowView::financesResearch:
-                return FinancesResearchOpen();
             case WindowView::rideResearch:
-                if (Config::Get().interface.toolbarShowResearch)
-                {
-                    return this->OpenWindow(WindowClass::research);
-                }
-                return NewRideOpenResearch();
+                return this->OpenWindow(WindowClass::research);
             case WindowView::mazeConstruction:
                 return MazeConstructionOpen();
             case WindowView::networkPassword:
                 return NetworkStatusOpenPassword();
-            case WindowView::editorBottomToolbar:
-                return EditorBottomToolbarOpen();
             case WindowView::changelog:
                 return ChangelogOpen(WindowView::changelog);
             case WindowView::newVersionInfo:
@@ -474,8 +468,8 @@ public:
                 WindowSceneryResetSelectedSceneryItems();
                 break;
 
-            case INTENT_ACTION_INVALIDATE_TICKER_NEWS:
-                WindowGameBottomToolbarInvalidateNewsItem();
+            case INTENT_ACTION_UPDATE_NEWS_TICKER:
+                newsTickerInvalidateNewsItem();
                 break;
 
             case INTENT_ACTION_REFRESH_GUEST_LIST:
@@ -586,6 +580,18 @@ public:
             case INTENT_ACTION_REFRESH_PLAYER_LIST:
                 MultiplayerRefreshList();
                 break;
+            case INTENT_ACTION_INIT_CHAT:
+                ChatInit();
+                break;
+            case INTENT_ACTION_UPDATE_CHAT:
+                ChatUpdate();
+                break;
+            case INTENT_ACTION_CHAT_ADD_HISTORY:
+            {
+                auto message = intent.GetStringExtra(INTENT_EXTRA_MESSAGE);
+                ChatAddHistory(message);
+                break;
+            }
             default:
                 break;
         }
@@ -850,7 +856,7 @@ public:
         std::unique_ptr<WindowBase>&& wp, WindowClass cls, ScreenCoordsXY pos, ScreenSize windowSize,
         WindowFlags flags) override
     {
-        if (OpenNativeWindow(cls))
+        if (ShouldSkipWindowCreate(cls))
             return nullptr;
         windowSize.height += wp->getTitleBarDiffTarget();
         windowSize = WindowFitToScreen(windowSize);

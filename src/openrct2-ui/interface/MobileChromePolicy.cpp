@@ -24,6 +24,7 @@
 #if defined(__APPLE__) && defined(__MACH__) && TARGET_OS_OSX
     #define OPENRCT2_MAC_GLASS 1
     #include "MacNativeUI.h"
+    #include "NativeWindowHooks.h"
 
     #include <openrct2/interface/Window.h>
 #else
@@ -56,22 +57,32 @@ namespace OpenRCT2::Ui
         switch (cls)
         {
             case WindowClass::topToolbar:
-            case WindowClass::bottomToolbar:
+            case WindowClass::gameStatusBar:
+            case WindowClass::newsTicker: // Was part of the bottom toolbar before 0.5.8.
             case WindowClass::parkInfoPanel:
             case WindowClass::dateInfoPanel:
+            // Upstream 0.5.8 split the editor bottom toolbar into these two.
+            case WindowClass::editorStepController:
+            case WindowClass::editorStatusLine:
                 return true;
             default:
                 return false;
         }
     }
 
-    bool IsWindowViewSuppressed(WindowView view)
+    bool ShouldSkipWindowCreate(WindowClass cls)
     {
-        if (ShouldCreateDesktopChromeWindows())
+#if OPENRCT2_MAC_GLASS
+        if (OpenNativeWindow(cls))
         {
-            return false;
+            return true;
         }
-        return view == WindowView::editorBottomToolbar;
+#endif
+        // newsTickerInvalidateNewsItem() creates the ticker directly. Its
+        // caller ignores the result, so skipping creation is safe; other
+        // chrome windows are dereferenced after Create and are suppressed in
+        // OpenWindow instead.
+        return cls == WindowClass::newsTicker && !ShouldCreateDesktopChromeWindows();
     }
 
     std::optional<ScreenCoordsXY> GetPlatformAutoPosition(ScreenSize screenSize, ScreenSize windowSize)

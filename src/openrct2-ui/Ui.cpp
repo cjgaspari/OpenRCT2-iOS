@@ -37,12 +37,6 @@ using namespace OpenRCT2;
 using namespace OpenRCT2::Audio;
 using namespace OpenRCT2::Ui;
 
-template<typename T>
-static std::shared_ptr<T> ToShared(std::unique_ptr<T>&& src)
-{
-    return std::shared_ptr<T>(std::move(src));
-}
-
 static int RunOpenRCT2(int argc, const char** argv)
 {
 #if defined(__APPLE__) && defined(__MACH__) && TARGET_OS_SIMULATOR
@@ -83,7 +77,7 @@ static int RunOpenRCT2(int argc, const char** argv)
             auto uiContext = CreateUiContext(*env);
             context = CreateContext(std::move(env), std::move(audioContext), std::move(uiContext));
         }
-        rc = context->RunOpenRCT2(argc, argv);
+        rc = context->RunOpenRCT2();
     }
     else if (runGame == OpenRCT2::CommandLine::ExitCode::fail)
     {

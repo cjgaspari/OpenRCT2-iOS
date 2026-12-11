@@ -300,7 +300,7 @@ namespace OpenRCT2::Scripting
                 ImageImportMeta meta = { { 0, 0 }, palette, flags, importMode };
 
                 ImageImporter importer;
-                auto importResult = importer.Import(image, meta);
+                auto importResult = importer.Import(ImageView(image), meta);
 
                 pixelData.Type = PixelDataKind::rle;
                 pixelData.Width = importResult.Element.width;
@@ -441,7 +441,7 @@ namespace OpenRCT2::Scripting
             newg1.offset = reinterpret_cast<uint8_t*>(rt.bits);
             newg1.width = size.width;
             newg1.height = size.height;
-            newg1.flags = {};
+            newg1.flags = { G1Flag::hasTransparency };
             GfxSetG1Element(id, &newg1);
         }
 

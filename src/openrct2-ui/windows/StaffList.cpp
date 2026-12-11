@@ -14,6 +14,7 @@
 #include <openrct2-ui/interface/ViewportQuery.h>
 #include <openrct2-ui/interface/Widget.h>
 #include <openrct2-ui/interface/Window.h>
+#include <openrct2-ui/widget/TabWidget.h>
 #include <openrct2-ui/windows/Windows.h>
 #include <openrct2/Context.h>
 #include <openrct2/GameState.h>
@@ -26,6 +27,7 @@
 #include <openrct2/config/Config.h>
 #include <openrct2/core/String.hpp>
 #include <openrct2/drawing/ColourMap.h>
+#include <openrct2/drawing/Drawing.Screen.h>
 #include <openrct2/drawing/Drawing.h>
 #include <openrct2/drawing/Rectangle.h>
 #include <openrct2/drawing/RenderTarget.h>
@@ -39,6 +41,7 @@
 #include <openrct2/localisation/Formatter.h>
 #include <openrct2/object/ObjectManager.h>
 #include <openrct2/object/PeepAnimationsObject.h>
+#include <openrct2/peep/PeepActionFormat.h>
 #include <openrct2/ui/WindowManager.h>
 #include <openrct2/windows/Intent.h>
 #include <vector>
@@ -82,10 +85,10 @@ namespace OpenRCT2::Ui::Windows
     static constexpr auto _staffListWidgets = makeWidgets(
         makeWindowShim(kWindowTitle, kWindowSize),
         makeWidget({  0, 43}, { kWindowSize.width, kWindowSize.height - 43}, WidgetType::resize,    WindowColour::secondary                                                    ), // tab content panel
-        makeTab   ({  3, 17},                                                                                                STR_STAFF_HANDYMEN_TAB_TIP                        ), // handymen tab
-        makeTab   ({ 34, 17},                                                                                                STR_STAFF_MECHANICS_TAB_TIP                       ), // mechanics tab
-        makeTab   ({ 65, 17},                                                                                                STR_STAFF_SECURITY_TAB_TIP                        ), // security guards tab
-        makeTab   ({ 96, 17},                                                                                                STR_STAFF_ENTERTAINERS_TAB_TIP                    ), // entertainers tab
+        Widgets::Tab({  3, 17}, STR_STAFF_HANDYMEN_TAB_TIP    ), // handymen tab
+        Widgets::Tab({ 34, 17}, STR_STAFF_MECHANICS_TAB_TIP   ), // mechanics tab
+        Widgets::Tab({ 65, 17}, STR_STAFF_SECURITY_TAB_TIP    ), // security guards tab
+        Widgets::Tab({ 96, 17}, STR_STAFF_ENTERTAINERS_TAB_TIP), // entertainers tab
         makeWidget({  3, 72}, {kWindowSize.width - 6, 195},                  WidgetType::scroll,    WindowColour::secondary, SCROLL_VERTICAL                                   ), // staff list
         makeWidget({130, 58}, {    12,      12},                             WidgetType::colourBtn, WindowColour::secondary, kStringIdNone,           STR_UNIFORM_COLOUR_TIP   ), // uniform colour picker
         makeWidget({165, 17}, {   145,      13},                             WidgetType::button,    WindowColour::primary  , kStringIdNone,           STR_HIRE_STAFF_TIP       ), // hire button
@@ -186,10 +189,10 @@ namespace OpenRCT2::Ui::Windows
             {
                 for (auto peep : EntityList<Staff>())
                 {
-                    getGameState().entities.EntitySetFlashing(peep, false);
+                    getGameState().entities.entitySetFlashing(peep, false);
                     if (peep->assignedStaffType == GetSelectedStaffType())
                     {
-                        getGameState().entities.EntitySetFlashing(peep, true);
+                        getGameState().entities.entitySetFlashing(peep, true);
                     }
                 }
             }
@@ -349,7 +352,7 @@ namespace OpenRCT2::Ui::Windows
                     }
                     else
                     {
-                        auto peep = gameState.entities.GetEntity<Staff>(entry.Id);
+                        auto peep = gameState.entities.getEntity<Staff>(entry.Id);
                         if (peep != nullptr)
                         {
                             auto intent = Intent(WindowClass::peep);
@@ -388,7 +391,7 @@ namespace OpenRCT2::Ui::Windows
 
                 if (y + 11 >= rt.y)
                 {
-                    const auto* peep = getGameState().entities.GetEntity<Staff>(entry.Id);
+                    const auto* peep = getGameState().entities.getEntity<Staff>(entry.Id);
                     if (peep == nullptr)
                     {
                         continue;
@@ -412,7 +415,7 @@ namespace OpenRCT2::Ui::Windows
                     drawTextEllipsised(rt, { 0, y }, nameColumnSize, format, ft);
 
                     ft = Formatter();
-                    peep->formatActionTo(ft);
+                    formatPeepActionTo(*peep, ft);
                     drawTextEllipsised(rt, { actionOffset, y }, actionColumnSize, format, ft);
 
                     // True if a patrol path is set for the worker
@@ -487,10 +490,10 @@ namespace OpenRCT2::Ui::Windows
 
             for (auto* peep : EntityList<Staff>())
             {
-                getGameState().entities.EntitySetFlashing(peep, false);
+                getGameState().entities.entitySetFlashing(peep, false);
                 if (peep->assignedStaffType == GetSelectedStaffType())
                 {
-                    getGameState().entities.EntitySetFlashing(peep, true);
+                    getGameState().entities.entitySetFlashing(peep, true);
 
                     StaffEntry entry;
                     entry.Id = peep->id;
@@ -547,7 +550,7 @@ namespace OpenRCT2::Ui::Windows
                     return;
 
                 auto actionResult = res->getData<GameActions::StaffHireNewActionResult>();
-                auto* staff = getGameState().entities.GetEntity<Staff>(actionResult.StaffEntityId);
+                auto* staff = getGameState().entities.getEntity<Staff>(actionResult.StaffEntityId);
                 if (staff == nullptr)
                     return;
 
@@ -555,7 +558,7 @@ namespace OpenRCT2::Ui::Windows
                 if (staff->state == PeepState::picked)
                 {
                     CoordsXYZ nullLoc{};
-                    nullLoc.SetNull();
+                    nullLoc.setNull();
 
                     GameActions::PeepPickupAction pickupAction{ GameActions::PeepPickupType::pickup, staff->id, nullLoc,
                                                                 Network::GetCurrentPlayerId() };
@@ -564,7 +567,7 @@ namespace OpenRCT2::Ui::Windows
                             if (result->error != GameActions::Status::ok)
                                 return;
 
-                            auto* staff2 = getGameState().entities.GetEntity<Staff>(staffId);
+                            auto* staff2 = getGameState().entities.getEntity<Staff>(staffId);
                             auto intent = Intent(WindowClass::peep);
                             intent.PutExtra(INTENT_EXTRA_PEEP, staff2);
                             auto* wind = ContextOpenIntent(&intent);
@@ -652,7 +655,7 @@ namespace OpenRCT2::Ui::Windows
             int32_t direction{};
             TileElement* tileElement{};
             auto footpathCoords = FootpathGetCoordinatesFromPos(screenCoords, &direction, &tileElement);
-            if (footpathCoords.IsNull())
+            if (footpathCoords.isNull())
                 return nullptr;
 
             auto isPatrolAreaSet = IsPatrolAreaSetForStaffType(GetSelectedStaffType(), footpathCoords);
