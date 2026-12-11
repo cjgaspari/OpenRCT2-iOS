@@ -6,7 +6,7 @@
 
 import Foundation
 
-/// Keep these values in sync with `ParkChromeActions.h`.
+/// Keep these values in sync with `ChromeAction` in `shared/chrome-core/ChromeAction.h`.
 enum ParkChromeAction: Int32 {
     case constructRide = 1
     case scenery = 2
