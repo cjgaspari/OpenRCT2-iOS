@@ -301,8 +301,8 @@ private struct ChromeOptionsPage: View {
                 toggle("Centre toolbar buttons", .toolbarButtonsCentred)
             }
         }
-        // Platform rows (the Mac glass HUD and its toolbar buttons).
-        ChromePanels.presenter?.optionsInterfaceRows()
+        // Glass HUD prefs and glass toolbar buttons (shared desktop toolbar).
+        ChromeInterfaceRows()
     }
 
     @ViewBuilder

@@ -63,6 +63,9 @@ struct ParkChromeRootView: View {
         .overlay(alignment: .bottom) {
             ParkChromeStatusOverlay(center: panelCenter)
         }
+        // Shared glass tokens (chrome, browsers, panel sheets) follow the
+        // Glass Style Lab knobs live.
+        .chromeGlassStyleLabTokens()
     }
 
     private func simplified(_ inputs: ChromeRegionInputs) -> some View {

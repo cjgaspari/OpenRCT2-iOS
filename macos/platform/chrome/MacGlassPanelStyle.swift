@@ -10,54 +10,11 @@
 import AppKit
 import SwiftUI
 
-@MainActor
-@Observable
-final class MacGlassStyleKnobs {
-    static let shared = MacGlassStyleKnobs()
+/// The live Style Lab knobs are shared ChromeKit state (ChromeInterfacePrefs).
+typealias MacGlassStyleKnobs = ChromeGlassStyleKnobs
 
-    // Glass chrome — locked CJ Lab defaults (2026-11-24), now the shared
-    // ChromeKit token set (`ChromeGlassTokens.standard`). Knobs stay live for
-    // the Style Lab; Reset returns them to the shared tokens.
-    var useClearGlass: Bool = ChromeGlassTokens.standard.usesClearGlass // Regular glass
-    var cornerRadius: Double = Double(ChromeGlassTokens.standard.cornerRadius)
-    var tintEnabled: Bool = false
-    var tintHue: Double = 0.55
-    var tintSaturation: Double = 0.20
-    var tintBrightness: Double = 0.35
-    var tintOpacity: Double = 0.30
-
-    // Text plates
-    var dimmingOpacity: Double = ChromeGlassTokens.standard.plateDimmingOpacity
-    var localizedFrost: Bool = ChromeGlassTokens.standard.usesLocalizedFrost
-    var useThinMaterial: Bool = ChromeGlassTokens.standard.usesPlateMaterial
-    var materialOpacity: Double = ChromeGlassTokens.standard.plateMaterialOpacity
-    var plateCornerRadius: Double = Double(ChromeGlassTokens.standard.plateCornerRadius)
-
-    // Labels
-    var primaryWhite: Double = ChromeGlassTokens.standard.primaryLabelOpacity
-    var secondaryWhite: Double = ChromeGlassTokens.standard.secondaryLabelOpacity
-    var forceDarkAqua: Bool = true
-
+extension ChromeGlassStyleKnobs {
     var glassStyle: NSGlassEffectView.Style { useClearGlass ? .clear : .regular }
-
-    /// Current knob values as shared ChromeKit tokens, injected into panel
-    /// roots so shared views (scenario / load-save browsers) follow the Lab.
-    var tokens: ChromeGlassTokens {
-        var tokens = ChromeGlassTokens.standard
-        tokens.usesClearGlass = useClearGlass
-        tokens.cornerRadius = CGFloat(cornerRadius)
-        tokens.plateDimmingOpacity = dimmingOpacity
-        tokens.usesLocalizedFrost = localizedFrost
-        tokens.usesPlateMaterial = useThinMaterial
-        tokens.plateMaterialOpacity = materialOpacity
-        tokens.plateCornerRadius = CGFloat(plateCornerRadius)
-        tokens.primaryLabelOpacity = primaryWhite
-        tokens.secondaryLabelOpacity = secondaryWhite
-        return tokens
-    }
-
-    var primaryLabel: Color { Color.white.opacity(primaryWhite) }
-    var secondaryLabel: Color { Color.white.opacity(secondaryWhite) }
 
     var nsTintColor: NSColor? {
         guard tintEnabled else { return nil }
@@ -67,31 +24,6 @@ final class MacGlassStyleKnobs {
             brightness: tintBrightness,
             alpha: tintOpacity
         )
-    }
-
-    func resetDefaults() {
-        let tokens = ChromeGlassTokens.standard
-        useClearGlass = tokens.usesClearGlass
-        cornerRadius = Double(tokens.cornerRadius)
-        tintEnabled = false
-        tintHue = 0.55
-        tintSaturation = 0.20
-        tintBrightness = 0.35
-        tintOpacity = 0.30
-        dimmingOpacity = tokens.plateDimmingOpacity
-        localizedFrost = tokens.usesLocalizedFrost
-        useThinMaterial = tokens.usesPlateMaterial
-        materialOpacity = tokens.plateMaterialOpacity
-        plateCornerRadius = Double(tokens.plateCornerRadius)
-        primaryWhite = tokens.primaryLabelOpacity
-        secondaryWhite = tokens.secondaryLabelOpacity
-        forceDarkAqua = true
-        MacGlassPanelHost.applyLiveChrome()
-    }
-
-    /// Call after any knob edit so AppKit glass chrome updates immediately.
-    func applyChrome() {
-        MacGlassPanelHost.applyLiveChrome()
     }
 }
 

@@ -12,6 +12,7 @@
 
     #include "NativeChrome.iOS.h"
     #include "chrome-core/ChromeAction.h"
+    #include "chrome-core/ChromePanels.h"
     #include "chrome-core/ChromeSnapshots.h"
 
     #include <openrct2-ui/interface/FileBrowser.h>
@@ -116,6 +117,12 @@ namespace OpenRCT2::Ui
         bool isJsCallback, TrackDesign* trackDesign)
     {
         (void)defaultPath;
+        // UI Lab: saved games can fall back to the classic browser, as on the Mac.
+        if (type == LoadSaveType::park
+            && !Chrome::NativeSurfaceEnabled(action == LoadSaveAction::save ? "savePark" : "loadPark"))
+        {
+            return false;
+        }
         gAction = action;
         gType = type;
         gTrackDesign = trackDesign;

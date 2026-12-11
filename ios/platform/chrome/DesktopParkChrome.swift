@@ -14,8 +14,12 @@ struct DesktopParkChrome: View {
     @Bindable var model: ParkChromeModel
     var layout: ParkChromeLayoutContext
 
-    /// Touch-sized glass buttons (the Mac HUD uses 1).
-    private let scale: CGFloat = 1.3
+    /// Glass HUD size and toolbar prefs, shared with the Mac (Options →
+    /// Interface, UI Lab).
+    @Bindable private var prefs = ChromeUILabPrefs.shared
+
+    /// Touch-sized glass buttons (the Mac HUD uses 1), times the Glass UI size.
+    private var scale: CGFloat { 1.3 * CGFloat(prefs.glassChromeScale) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -85,15 +89,15 @@ struct DesktopParkChrome: View {
         context.isMuted = model.isMuted
         context.speed = model.speed
         context.scale = scale
-        // Measured on the Duo inner display: 52 pt glass circles, 8 pt apart.
-        context.buttonPitch = 62
+        // Measured on the Duo inner display at 100%: 52 pt glass circles, 8 pt apart.
+        context.buttonPitch = 62 * CGFloat(prefs.glassChromeScale)
         context.identifierPrefix = "openrct2.touch.desktop"
+        context.tintIcons = prefs.tintToolbarIcons
+        // Options → Interface toolbar buttons, as on the Mac (Debug follows
+        // Debugging tools). Multiplayer is outside the touch release.
+        _ = prefs.toolbarEpoch
         context.isShown = { item in
-            // Multiplayer and the debug tools are outside the touch release.
-            switch item {
-            case .network, .chat, .debug: return false
-            default: return true
-            }
+            item.isAvailableOnThisPlatform && item.isShownByConfig
         }
         context.onClick = { [model] item, _ in
             if let command = item.command {
@@ -135,8 +139,18 @@ private struct DesktopToolbarMenu: View {
             Divider()
             // iOS apps never quit themselves (HIG): no "Exit OpenRCT2".
             DesktopMenuRows(entries: [.item("Quit to Menu", .quitToMenu)], onSelect: model.send)
+        } else if item == .debug {
+            DesktopMenuRows(entries: item.menuEntries, onSelect: model.send)
+            Divider()
+            // The Mac Develop menu's labs.
+            Button("UI Lab…") { presentLab(.uiLab) }
+            Button("Glass Style Lab…") { presentLab(.glassStyleLab) }
         } else {
             DesktopMenuRows(entries: item.menuEntries, onSelect: model.send)
         }
+    }
+
+    private func presentLab(_ kind: ChromePanelKind) {
+        _ = ChromePanels.presenter?.present(ChromePanelRequest(kind: kind))
     }
 }

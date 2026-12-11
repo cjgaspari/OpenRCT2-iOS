@@ -51,6 +51,10 @@ struct ChromePanelContent: View {
             if let progress {
                 ChromeProgressPanel(model: progress)
             }
+        case .glassStyleLab:
+            ChromeGlassStyleLabPanel()
+        case .uiLab:
+            ChromeUILabPanel()
         }
     }
 }

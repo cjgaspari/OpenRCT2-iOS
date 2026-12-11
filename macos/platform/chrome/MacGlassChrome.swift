@@ -17,87 +17,8 @@ import SwiftUI
 typealias MacToolbarWIDX = ChromeToolbarItem
 typealias MacToolbarIconStore = ChromeToolbarIconStore
 
-/// Mac toolbar visibility: Options / UI Lab overrides over classic config.
-extension ChromeToolbarItem {
-    fileprivate var visibilityDefaultsKey: String {
-        "openrct2.mac.ui.toolbar.visible.\(rawValue)"
-    }
-
-    /// Glass visibility: UserDefaults override, else classic config seed / on.
-    var isShownByConfig: Bool {
-        let defaults = UserDefaults.standard
-        if defaults.object(forKey: visibilityDefaultsKey) != nil {
-            return defaults.bool(forKey: visibilityDefaultsKey)
-        }
-        return classicSeedVisible
-    }
-
-    /// Classic Options seeds for optional buttons; everything else defaults on.
-    private var classicSeedVisible: Bool {
-        switch self {
-        case .mute:
-            return OpenRCT2MacNativeConfigGetBool(MacConfigKey.toolbarShowMute.rawValue)
-        case .chat:
-            return OpenRCT2MacNativeConfigGetBool(MacConfigKey.toolbarShowChat.rawValue)
-        case .research:
-            return OpenRCT2MacNativeConfigGetBool(MacConfigKey.toolbarShowResearch.rawValue)
-        case .cheats:
-            return OpenRCT2MacNativeConfigGetBool(MacConfigKey.toolbarShowCheats.rawValue)
-        case .news:
-            return OpenRCT2MacNativeConfigGetBool(MacConfigKey.toolbarShowNews.rawValue)
-        case .zoomIn, .zoomOut:
-            return OpenRCT2MacNativeConfigGetBool(MacConfigKey.toolbarShowZoom.rawValue)
-        case .rotateAntiClockwise:
-            return OpenRCT2MacNativeConfigGetBool(MacConfigKey.toolbarShowRotateAnticlockwise.rawValue)
-        case .finances:
-            return OpenRCT2MacNativeConfigGetBool(MacConfigKey.toolbarShowFinances.rawValue)
-        case .debug:
-            return OpenRCT2MacNativeConfigGetBool(MacConfigKey.debuggingTools.rawValue)
-        default:
-            return true
-        }
-    }
-
-    private var classicConfigKey: MacConfigKey? {
-        switch self {
-        case .mute: return .toolbarShowMute
-        case .chat: return .toolbarShowChat
-        case .research: return .toolbarShowResearch
-        case .cheats: return .toolbarShowCheats
-        case .news: return .toolbarShowNews
-        case .zoomIn, .zoomOut: return .toolbarShowZoom
-        case .rotateAntiClockwise: return .toolbarShowRotateAnticlockwise
-        case .finances: return .toolbarShowFinances
-        case .debug: return .debuggingTools
-        default: return nil
-        }
-    }
-
-    func setShownByConfig(_ shown: Bool) {
-        let defaults = UserDefaults.standard
-        switch self {
-        case .zoomIn, .zoomOut:
-            // Classic zoom is one flag for both buttons.
-            defaults.set(shown, forKey: MacToolbarWIDX.zoomIn.visibilityDefaultsKey)
-            defaults.set(shown, forKey: MacToolbarWIDX.zoomOut.visibilityDefaultsKey)
-        default:
-            defaults.set(shown, forKey: visibilityDefaultsKey)
-        }
-        if let classicConfigKey {
-            OpenRCT2MacNativeConfigSetBool(classicConfigKey.rawValue, shown)
-            OpenRCT2MacNativeConfigSave()
-        }
-        NotificationCenter.default.post(name: .openRCT2MacChromePrefsDidChange, object: nil)
-    }
-
-    var shownBinding: Binding<Bool> {
-        Binding(
-            get: { self.isShownByConfig },
-            set: { self.setShownByConfig($0) }
-        )
-    }
-
-}
+// Toolbar visibility (Options / UI Lab overrides over classic config) is
+// shared: ChromeKit ChromeInterfacePrefs.swift.
 
 @MainActor
 final class MacParkChromeModel: ObservableObject {
