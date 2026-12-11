@@ -221,5 +221,71 @@ swappedRail.swapBottomControls = true
 expect(ChromeRegionPlanner.place(swappedRail, sizes: sizes(view: .horizontal)).slots[.build]!.region == .trailingRail,
        "swap ignored on the rail")
 
+// Open Build tray. A horizontal tray is clamped to the room between the
+// hammer and View/rotate (it scrolls inside that width); the reported hit
+// frame is the clamped tray. A vertical tray is only chosen when it fits.
+let openTrayLength = ChromeRegionPlanner.stackLength(count: buildTrayItems + 1, m)
+func checkOpenTray(_ name: String, _ inputs: ChromeRegionInputs) {
+    let before = failures
+    let axes = ChromeRegionPlanner.axes(inputs, buildTrayItems: buildTrayItems)
+    var open = sizes(view: axes.view)
+    open[.build] = axes.buildTray == .horizontal
+        ? CGSize(width: openTrayLength, height: 44)
+        : CGSize(width: 44, height: openTrayLength)
+    let closed = ChromeRegionPlanner.place(inputs, sizes: sizes(view: axes.view))
+    let p = ChromeRegionPlanner.place(inputs, sizes: open)
+    let build = p.slots[.build]!.frame
+    let view = p.slots[.view]!.frame
+    let hammer = closed.slots[.build]!.frame
+    let content = ChromeRegionPlanner.content(inputs, m)
+    expect(build.width >= m.minimumTarget && build.height >= m.minimumTarget, "\(name): tray at least 44 pt")
+    expect(!build.intersects(view), "\(name): open tray clear of View/rotate")
+    expect(p.hitFrames.contains(build), "\(name): hit frame is the placed (clamped) tray")
+    let limit = ChromeRegionPlanner.buildWidthLimit(inputs, viewWidth: view.width, m)
+    if axes.buildTray == .horizontal {
+        expect(build.width <= limit + 0.5, "\(name): horizontal tray within its width limit")
+        expect(build.height == 44, "\(name): horizontal tray one row")
+        if !axes.buildHammerLeads {
+            expect(build.maxX == hammer.maxX, "\(name): hammer end stays put")
+        } else {
+            expect(build.minX == hammer.minX, "\(name): hammer end stays put (leading)")
+        }
+        if p.slots[.build]!.region != .trailingRail {
+            expect(build.minX >= content.minX && build.maxX <= content.maxX, "\(name): tray inside the safe content")
+        }
+    } else {
+        expect(build.minY >= content.minY && build.maxY <= content.maxY, "\(name): vertical tray fits the height")
+        expect(!build.intersects(p.slots[.status]!.frame) && !build.intersects(p.slots[.playback]!.frame),
+               "\(name): vertical tray clear of the top row")
+    }
+    let scrolls = axes.buildTray == .horizontal && openTrayLength > build.width
+    print("\(failures == before ? "PASS" : "FAIL") open tray \(name): axis=\(axes.buildTray)"
+        + " frame=(\(Int(build.minX)),\(Int(build.minY)) \(Int(build.width))x\(Int(build.height)))"
+        + " content=\(Int(openTrayLength)) scrolls=\(scrolls)")
+}
+checkOpenTray("iPhone portrait", phonePortrait)
+checkOpenTray("iPhone landscape", phoneLandscape)
+checkOpenTray("iPhone landscape swapped", { var i = phoneLandscape; i.swapBottomControls = true; return i }())
+checkOpenTray("iPad", iPad)
+checkOpenTray("Duo outer", duoOuter)
+checkOpenTray("Duo outer bar region", duoOuterBar)
+checkOpenTray("Duo inner half-folded", duoInner)
+// Small compact-height screen (4-inch class landscape): the tray overflows.
+let smallLandscape = ChromeRegionInputs(
+    containerSize: CGSize(width: 568, height: 320),
+    safeArea: ChromeInsets(top: 0, leading: 0, bottom: 0, trailing: 0),
+    horizontalSizeClass: .compact, verticalSizeClass: .compact)
+checkOpenTray("small landscape", smallLandscape)
+checkOpenTray("small landscape swapped", { var i = smallLandscape; i.swapBottomControls = true; return i }())
+// A short, narrow window (e.g. a small iPad window): horizontal and overflowing.
+let shortNarrow = ChromeRegionInputs(
+    containerSize: CGSize(width: 375, height: 420),
+    safeArea: ChromeInsets(top: 24, leading: 0, bottom: 20, trailing: 0),
+    horizontalSizeClass: .compact, verticalSizeClass: .regular)
+checkOpenTray("short narrow window", shortNarrow)
+let smallOpen = ChromeRegionPlanner.place(smallLandscape, sizes: {
+    var s = sizes(view: .horizontal); s[.build] = CGSize(width: openTrayLength, height: 44); return s }())
+expect(smallOpen.slots[.build]!.frame.width < openTrayLength, "small landscape: tray clamped (scrolls)")
+
 print("\(checks - failures)/\(checks) checks passed")
 exit(failures == 0 ? 0 : 1)

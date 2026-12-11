@@ -268,6 +268,28 @@ enum ChromeRegionPlanner {
         return max(metrics.minimumTarget, maxX - content.minX)
     }
 
+    /// Widest the Build cluster may be: a horizontal tray runs from the
+    /// hammer toward the middle and stops short of View/rotate on the bottom
+    /// bar, so it stays inside the corner-adapted safe area. A wider tray
+    /// scrolls inside this width (`BuildCluster`). Never below one target.
+    static func buildWidthLimit(
+        _ inputs: ChromeRegionInputs,
+        viewWidth: CGFloat,
+        _ metrics: ChromeRegionMetrics = .standard
+    ) -> CGFloat {
+        let content = content(inputs, metrics)
+        let farEdge = content.minX + viewWidth + metrics.spacing
+        let hammerEdge: CGFloat
+        if let rail = trailingRail(inputs, metrics) {
+            hammerEdge = rail.midX + metrics.minimumTarget / 2
+        } else {
+            // Build at either end of the bottom bar (swap puts it leading);
+            // View/rotate takes the other end. Same span both ways.
+            hammerEdge = barsMaxX(inputs, metrics)
+        }
+        return max(metrics.minimumTarget, hammerEdge - farEdge)
+    }
+
     /// Simplified on compact screens (iPhone, the iPhone Duo outer display)
     /// and whenever a fold divides the screen (a half-folded Duo); the
     /// desktop chrome on a regular-by-regular screen with no fold (the open
@@ -323,7 +345,9 @@ enum ChromeRegionPlanner {
                 region: .bottomBar,
                 frame: CGRect(origin: CGPoint(x: x, y: content.maxY - size.height), size: size))
         }
-        if let size = sizes[.build] {
+        if var size = sizes[.build] {
+            let limit = buildWidthLimit(inputs, viewWidth: sizes[.view]?.width ?? 0, metrics)
+            size.width = min(size.width, limit)
             if let rail {
                 // Keep the hammer column centred on the rail; a horizontal tray
                 // extends toward the leading side.
