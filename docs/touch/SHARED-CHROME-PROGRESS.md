@@ -23,8 +23,8 @@ Verification for every step:
 | 2. Mac on the router, drop WIDX/DDIDX replay | A | `touch/mac-router` | merged | `Merge touch/mac-router` | headless; Mac + iOS sim builds; Mac Glass launch (chrome attached) | click through every Mac toolbar pop-up and menu bar item | | | |
 | 3. ChromeKit models, menu catalog, glass tokens, bridge set | B | `touch/chromekit` | merged (bridge rename left to step 2) | `Merge touch/chromekit` | headless; iOS sim build; sim verify iphone+ipad; Mac Glass launch (chrome attached) | glass look on iPhone/iPad/Mac |
 | 4. Shared scenario picker + load/save views | B | `touch/chromekit` | merged | `Merge touch/chromekit` | as step 3 | picker + load/save sheets on Duo (portrait/landscape), iPad, Mac panels |
-| 5. iPhone ParkChromeRootView + ChromeRegion layout | C | `touch/iphone-chrome-region` | ready for merge | | headless; iOS sim build; ChromeRegion host self-check (169/169) | chrome placement and glass morphs on Duo (portrait, landscape, inner open) and iPad |
-| 6. Mac toolbar to SwiftUI glass, labs to debug menu | - | `touch/mac-swiftui-toolbar` | not started | | | |
+| 5. iPhone ParkChromeRootView + ChromeRegion layout | C | `touch/iphone-chrome-region` | merged | `Merge touch/iphone-chrome-region` | iOS sim build; headless; ChromeRegion self-check 169/169; sim verify iphone+ipad | Duo outer rail, Duo inner fold, iPad corners, pass-through, speed chip + Build tray morph feel |
+| 6. Mac toolbar to SwiftUI glass, labs to debug menu | A | `touch/mac-swiftui-toolbar` | part 1 merged (Develop menu, accessibility glass); shared clusters in progress | `Merge touch/mac-swiftui-toolbar` | Mac build; headless; Mac Glass launch | Develop menu shows only with Debugging tools on; Reduce Transparency look |
 | 7. Duo inner display via hinge | - | `touch/duo-inner-display` | not started | | | |
 
 ## Notes
