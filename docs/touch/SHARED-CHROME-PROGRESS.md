@@ -23,7 +23,7 @@ Verification for every step:
 | 2. Mac on the router, drop WIDX/DDIDX replay | A | `touch/mac-router` | in progress | | | |
 | 3. ChromeKit models, menu catalog, glass tokens, bridge set | B | `touch/chromekit` | merged (bridge rename left to step 2) | `Merge touch/chromekit` | headless; iOS sim build; sim verify iphone+ipad; Mac Glass launch (chrome attached) | glass look on iPhone/iPad/Mac |
 | 4. Shared scenario picker + load/save views | B | `touch/chromekit` | merged | `Merge touch/chromekit` | as step 3 | picker + load/save sheets on Duo (portrait/landscape), iPad, Mac panels |
-| 5. iPhone ParkChromeRootView + ChromeRegion layout | C | `touch/iphone-chrome-region` | in progress (agent) | | | |
+| 5. iPhone ParkChromeRootView + ChromeRegion layout | C | `touch/iphone-chrome-region` | ready for merge | | headless; iOS sim build; ChromeRegion host self-check (169/169) | chrome placement and glass morphs on Duo (portrait, landscape, inner open) and iPad |
 | 6. Mac toolbar to SwiftUI glass, labs to debug menu | - | `touch/mac-swiftui-toolbar` | not started | | | |
 | 7. Duo inner display via hinge | - | `touch/duo-inner-display` | not started | | | |
 
@@ -133,3 +133,99 @@ Done on the same branch (`touch/chromekit`) right after step 3.
 Lead visual checks: scenario picker and load/save sheets on iPhone Duo
 (portrait and landscape) and iPad (column layout); Mac Select Scenario, Load
 Saved Game, and Save Game panels (layout, preview, Style Lab ⌥⌘G still live).
+
+### Step 5 (Track C) — iPhone/iPad ChromeRegion layout
+
+Branch `touch/iphone-chrome-region` from `research/shared-chrome`.
+
+- One host: `ParkChromeSession` installs a single full-scene
+  `ParkChromeHostingController<ParkChromeRootView>` inside
+  `ParkChromePassThroughView` (before: four sized hosts for status, pause,
+  View, Build plus two full-screen modal hosts). The View/Build tools
+  sheets and the scenario picker and load/save sheet anchors now hang off
+  that one root view. Hit testing passes a touch through unless it lands
+  within 4 pt of a placed control frame (the layout reports the frames).
+  The `attached SwiftUI park overlay` log line is unchanged (it lives in
+  `NativeChromeOverlay.iOS.mm`).
+- Placement: `ios/platform/chrome/ChromeRegionPlacement.swift` (CoreGraphics
+  only) defines `ChromeRegion` (`topBar`, `bottomBar`, `trailingRail`,
+  `innerDisplayToolbar`), `ChromeRegionInputs` and `ChromeRegionPlanner`
+  (regions, axes, status width cap, slot frames, occlusion displacement).
+  `ChromeRegionLayout` (a SwiftUI `Layout`, `ParkChromeLayout.swift`)
+  measures the tagged controls and places them with the planner. The UIKit
+  container reads its inputs in `layoutSubviews`: corner-adapted
+  directional safe area, size classes, swap preference, the scene status
+  bar frame (as an occlusion), and on iOS 27.1+ the vertical bar edge,
+  the trailing bar layout region, and active occlusion/division reserved
+  regions.
+- Rules: status leading top; pause/speed trailing top; View/rotate on the
+  leading thumb (stacked unless compact height); Build trailing. When the
+  system puts vertical bars on the trailing edge, pause/speed moves to the
+  top and Build to the bottom of a trailing rail (the system bar region,
+  else the trailing safe-area strip if at least 44 pt wide, else a 44 pt
+  column inside the safe area); status and View stay put. A vertical fold
+  crossing the top bar makes it the `innerDisplayToolbar`: status is capped
+  to the leading pane. Swap bottom controls still works off the rail.
+- Removed: the hard-coded 64 pt rail, the manual Duo right-edge toggle
+  (`usesDuoRightChrome`, `isDuoRightChromeActive`; the stored default is
+  cleared once), `trailingControlRailTop`, `TopChromeBar`,
+  `ParkChromeDockView`, `ParkChromeStatusView`, `ModalHostingController`.
+- Glass: status, playback, View/rotate, speed chip, and tray buttons use
+  `ChromeGlassTokens.controlGlass` (regular, interactive); only the Build
+  hammer uses `primaryActionGlass` (orange, interactive). Every control is
+  at least 44 pt. `GlassEffectContainer` + `glassEffectID`: a speed chip
+  morphs out of the playback capsule while speed is above 1x (tap cycles
+  2x, 3x, 4x, 1x); the hammer morphs into a tray of the seven build tools
+  plus "All build tools" (opens the existing Build sheet). The tray stacks
+  upward when it fits, else sideways toward the middle. The pause menu
+  label now always shows play/pause (the speed lives on the chip).
+- iOS 27.1 APIs (checked in the iPhoneSimulator 27.3 SDK swiftinterfaces):
+  used `UITraitCollection.verticalBarEdge` +
+  `systemTraitsAffectingVerticalBarEdge`, `UIView.layoutGuide(for:
+  .bar(onEdge: NSDirectionalRectEdge, extent:))`, and
+  `UIView.reservedRegions(kind: .occlusion / .division)`. Also present but
+  not used: SwiftUI `\.toolbarVerticalEdge` and `GeometryProxy
+  .reservedRegions` (the UIKit host already measures the same facts, and
+  the bar region exists only in UIKit); `.bar(onEdge:)` without extent is
+  iOS 27.2. Before 27.1 the layout falls back to the safe area only (no
+  rail, no fold handling). Corner adaptation uses the iOS 26
+  `directionalEdgeInsets(for: .safeArea(cornerAdaptation: .horizontal))`.
+- Self-check: `ios/tests/ChromeRegionTests/run.sh` compiles the placement
+  file with `main.swift` on the Mac host. Output:
+
+  ```text
+  PASS iPhone portrait
+       axes view=vertical playback=horizontal tray=vertical
+       status=topBar(12,74 322x44) playback=topBar(346,74 44x44) view=bottomBar(12,732 44x96) build=bottomBar(346,784 44x44)
+  PASS iPhone landscape (compact height)
+       axes view=horizontal playback=horizontal tray=horizontal
+       status=topBar(74,12 360x44) playback=topBar(756,12 44x44) view=bottomBar(74,325 96x44) build=bottomBar(756,325 44x44)
+  PASS iPad regular
+       axes view=vertical playback=horizontal tray=vertical
+       status=topBar(12,36 360x44) playback=topBar(976,36 44x44) view=bottomBar(12,1248 44x96) build=bottomBar(976,1300 44x44)
+  PASS iPhone Duo outer (trailing bar edge)
+       axes view=horizontal playback=vertical tray=horizontal
+       status=topBar(32,12 360x44) playback=trailingRail(763,38 44x44) view=bottomBar(32,322 96x44) build=trailingRail(763,322 44x44)
+  PASS iPhone Duo outer (27.1 bar region)
+       axes view=horizontal playback=vertical tray=horizontal
+       status=topBar(32,12 360x44) playback=trailingRail(766,38 44x44) view=bottomBar(32,322 96x44) build=trailingRail(766,322 44x44)
+  PASS iPhone Duo inner (open)
+       axes view=vertical playback=horizontal tray=vertical
+       status=innerDisplayToolbar(12,42 360x44) playback=innerDisplayToolbar(944,42 44x44) view=bottomBar(12,772 44x96) build=bottomBar(944,824 44x44)
+  169/169 checks passed
+  ```
+
+  Device geometries in the check are representative inputs, not measured
+  hardware values.
+- Verification: `build-ios.sh sim` "iOS app bundle passed";
+  `run-macos-headless.sh` checksum 25232284e49cf2cb000000000000000000000000.
+  Simulator and device runs left to the lead.
+
+Lead/CJ checks: chrome placement on Duo outer portrait and landscape
+(does the trailing rail appear only with a trailing bar edge, rail width
+from the 60 pt bar extent, pause below the status bar), Duo inner open
+(status stays left of the fold), iPad; pass-through (park pans and taps
+right next to controls, Home and edge gestures win); speed chip and Build
+tray morph feel; tray in compact-height landscape (sideways); sheets
+(View, Build list, scenario picker, load/save) still present.
+
