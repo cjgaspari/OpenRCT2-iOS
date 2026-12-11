@@ -26,6 +26,7 @@ set(OPENRCT2_UI_SWIFT_SOURCES
     "${ROOT_DIR}/ios/platform/chrome/GlassChrome.swift"
     "${ROOT_DIR}/ios/platform/chrome/ParkChromeRootView.swift"
     "${ROOT_DIR}/ios/platform/chrome/RCT2ImportView.swift"
+    "${ROOT_DIR}/ios/platform/chrome/ChromeRegionPlacement.swift"
     "${ROOT_DIR}/ios/platform/chrome/ParkChromeViews.swift"
     "${ROOT_DIR}/ios/platform/chrome/ParkChromeLayout.swift"
     "${ROOT_DIR}/ios/platform/chrome/ParkChromeHost.swift"

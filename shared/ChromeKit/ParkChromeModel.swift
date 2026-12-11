@@ -34,19 +34,14 @@ final class ParkChromeModel {
             onChromeLayoutChanged?()
         }
     }
-    var usesDuoRightChrome: Bool {
-        didSet {
-            UserDefaults.standard.set(usesDuoRightChrome, forKey: Self.usesDuoRightChromeKey)
-            onChromeLayoutChanged?()
-        }
-    }
-    var isDuoRightChromeActive = false
 
     @ObservationIgnored
     var onChromeLayoutChanged: (() -> Void)?
 
     private static let swapBottomControlsKey = "openrct2.touch.swapBottomControls"
-    private static let usesDuoRightChromeKey = "openrct2.touch.usesDuoRightChrome"
+    /// Retired manual Duo right-edge toggle; placement now comes from the
+    /// ChromeRegion layout. Cleared once so the old value does not linger.
+    private static let retiredDuoRightChromeKey = "openrct2.touch.usesDuoRightChrome"
     #endif
 
     @ObservationIgnored
@@ -55,7 +50,7 @@ final class ParkChromeModel {
     init() {
         #if os(iOS)
         swapBottomControls = UserDefaults.standard.bool(forKey: Self.swapBottomControlsKey)
-        usesDuoRightChrome = UserDefaults.standard.bool(forKey: Self.usesDuoRightChromeKey)
+        UserDefaults.standard.removeObject(forKey: Self.retiredDuoRightChromeKey)
         #endif
     }
 

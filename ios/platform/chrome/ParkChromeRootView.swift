@@ -6,53 +6,47 @@
 
 import SwiftUI
 
+/// The whole park chrome in one SwiftUI tree, hosted by one pass-through
+/// `ParkChromeHostingController`. `ChromeRegionLayout` places the controls by
+/// `ChromeRegion` (top bar, bottom bar, trailing rail, inner display toolbar)
+/// from the host-measured environment; inert anchors present the sheets.
 struct ParkChromeRootView: View {
     @Bindable var model: ParkChromeModel
+    var scenarioModel: ScenarioPickerModel
+    var loadSaveModel: LoadSaveModel
+    var layout: ParkChromeLayoutContext
 
     var body: some View {
-        VStack {
-            TopChromeBar(model: model)
-            Spacer()
-            HStack(alignment: .bottom) {
-                if model.swapBottomControls {
-                    BuildCluster(model: model)
-                    Spacer()
-                    ParkChromeDockView(model: model)
-                } else {
-                    ParkChromeDockView(model: model)
-                    Spacer()
-                    BuildCluster(model: model)
-                }
+        let inputs = layout.inputs
+        let axes = ChromeRegionPlanner.axes(inputs, buildTrayItems: parkChromeBuildTrayItemCount)
+        ChromeRegionLayout(inputs: inputs, onPlace: layout.record) {
+            if model.isParkOpen {
+                StatusMenu(model: model)
+                    .chromeSlot(.status)
+                PlaybackCluster(model: model, axis: axes.playback)
+                    .chromeSlot(.playback)
+                ViewRotateCluster(model: model, axis: axes.view)
+                    .chromeSlot(.view)
+                BuildCluster(model: model, trayAxis: axes.buildTray, hammerLeads: axes.buildHammerLeads)
+                    .chromeSlot(.build)
             }
         }
-        .padding(.bottom, 8)
-        .padding(.horizontal, 16)
-        .opacity(model.isParkOpen ? 1 : 0)
-        .allowsHitTesting(model.isParkOpen)
-    }
-}
-
-struct ParkChromeDockView: View {
-    @Bindable var model: ParkChromeModel
-
-    var body: some View {
-        ViewRotateCluster(model: model, forceVertical: model.isDuoRightChromeActive)
-    }
-}
-
-/// Keep sheet presentation on a small, always-present chrome host so moving
-/// controls between the standard layout and the app-owned Duo rail doesn't
-/// replace the presenter above SDL's Metal surface.
-struct ParkChromeStatusView: View {
-    @Bindable var model: ParkChromeModel
-
-    var body: some View {
-        StatusMenu(model: model)
-        .sheet(isPresented: $model.isShowingViewTools) {
-            ViewToolsSheet(model: model)
-        }
-        .sheet(isPresented: $model.isShowingBuildTools) {
-            BuildToolsSheet(model: model)
+        .ignoresSafeArea()
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("openrct2.touch.parkChrome")
+        .background {
+            ZStack {
+                Color.clear
+                    .sheet(isPresented: $model.isShowingViewTools) {
+                        ViewToolsSheet(model: model)
+                    }
+                    .sheet(isPresented: $model.isShowingBuildTools) {
+                        BuildToolsSheet(model: model)
+                    }
+                ScenarioPickerRootView(model: scenarioModel)
+                LoadSaveRootView(model: loadSaveModel)
+            }
+            .allowsHitTesting(false)
         }
     }
 }
@@ -109,27 +103,7 @@ struct ViewToolsSheet: View {
                         }
                     }
                     .listRowBackground(Color.clear)
-                    .disabled(model.usesDuoRightChrome)
                     .accessibilityIdentifier("openrct2.touch.swapBottomControls")
-
-                    Toggle(isOn: $model.usesDuoRightChrome) {
-                        Label {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Duo right-edge chrome")
-                                    .font(.body.weight(.semibold))
-                                Text("Status along bottom; controls in the Duo right-side safe area")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                        } icon: {
-                            ChromeSymbol(
-                                systemImage: "sidebar.right",
-                                primary: .blue,
-                                secondary: .cyan)
-                        }
-                    }
-                    .listRowBackground(Color.clear)
-                    .accessibilityIdentifier("openrct2.touch.duoRightChrome")
 
                     ForEach(ChromeMenuCatalog.viewToggles) { item in
                         Toggle(isOn: model.toggleBinding(for: item.action)) {
