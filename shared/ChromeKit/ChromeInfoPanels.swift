@@ -226,6 +226,10 @@ struct ChromeAboutPanel: View {
             }
             .frame(maxWidth: .infinity)
             .listRowSeparator(.hidden)
+            Section {
+                Button("Changelog…") { ChromeRelatedWindow.changelog.open() }
+                Button("Contributors…") { ChromeRelatedWindow.contributors.open() }
+            }
         }
         .listStyle(.insetGrouped)
         #endif
@@ -255,6 +259,15 @@ struct ChromeAboutPanel: View {
             ChromePasteboard.copy(version)
         }
         .buttonStyle(.glass)
+        #if os(macOS)
+        // The classic About window's Changelog and Contributors buttons; on
+        // iPhone/iPad they are list rows below.
+        HStack(spacing: 12) {
+            Button("Changelog…") { ChromeRelatedWindow.changelog.open() }
+            Button("Contributors…") { ChromeRelatedWindow.contributors.open() }
+        }
+        .buttonStyle(.glass)
+        #endif
     }
 }
 

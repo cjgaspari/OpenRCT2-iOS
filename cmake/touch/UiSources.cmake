@@ -10,6 +10,7 @@ if (OPENRCT2_IOS OR OPENRCT2_MACOS)
     list(APPEND OPENRCT2_UI_SOURCES
         "${ROOT_DIR}/shared/chrome-core/ChromeActionRouter.cpp"
         "${ROOT_DIR}/shared/chrome-core/ChromePanels.cpp"
+        "${ROOT_DIR}/shared/chrome-core/ChromeOptions.cpp"
         "${ROOT_DIR}/shared/chrome-core/ChromeSnapshots.cpp"
         "${ROOT_DIR}/shared/chrome-core/ParkStateSnapshot.cpp")
 endif ()

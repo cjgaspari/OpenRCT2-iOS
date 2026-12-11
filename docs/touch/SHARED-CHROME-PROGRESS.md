@@ -459,3 +459,45 @@ Verification (worktree): `./scripts/build-macos.sh` passed;
 checkout's prebuilt `vendor/` deps); headless 1000 ticks, checksum
 25232284e49cf2cb000000000000000000000000. Not run on a device or in the
 Simulator, and the Mac Glass app was not launched.
+
+## Native Options complete (`touch/options-complete`)
+
+CJ: "Native Options gains the missing settings, plus rows that open Themes,
+Currency, Asset Packs and Shortcuts; About gets Changelog and Contributors.
+Shared, so Mac gets them too."
+
+- `shared/chrome-core/ChromeOptions.cpp` (new) holds every classic Options
+  setting behind one key space (`OpenRCT2ChromeOption*`). Each key writes the
+  same Config field and runs the same side effects as `Options.cpp`
+  (`Config::Save`, language reload with fallback, `ContextTriggerResize` /
+  cursor scale for UI scale, `RefreshVideo`, VSync, audio device / title
+  music restart, `Pause`/`Resume`, ride music stop, `PeepUpdateNames`, early
+  completion game action on servers, toolbar / scenario-select invalidation,
+  window resize for enlarged UI / left buttons, RCT1 path checks). Volume and
+  gamepad sliders save when the drag ends (classic saves them on close).
+  Platform hiding lives in `OpenRCT2ChromeOptionVisible`.
+- `ChromeOptionsPanel` uses the classic tabs and groups: Display, Rendering,
+  Culture, Audio, Interface, Controls, Misc, Advanced. Mac: segmented tabs
+  over a dense grouped Form (panel 460×480). iPhone/iPad: a list of the tabs,
+  each pushing a page of sections inside the panel sheet.
+- Rows opening the related panels go through the engine
+  (`ContextOpenWindow`), so the native hooks show the shared panels:
+  Interface → Edit themes…, Culture → Custom currency… (selects the custom
+  currency first, as the classic dropdown does), Controls → Shortcut keys…,
+  Advanced → Asset packs…. On iPhone/iPad the new panel replaces the Options
+  sheet.
+- About gains Changelog… and Contributors… (classic About buttons); Mac About
+  panel is 40 pt taller.
+- The old raw Uncap FPS / VSync toggles became the classic frame rate limit
+  picker (same two fields). Native-only extras kept: transparent water,
+  weather gloom, confirmation prompt, and the Mac glass HUD rows in
+  Interface.
+
+Hidden on iPhone/iPad (no replacement): fullscreen mode, resolution and
+minimise-on-focus-loss (UIKit owns the window; `SetFullscreenMode` is a no-op
+on iOS), trap cursor (no cursor to trap), centre toolbar buttons (the classic
+top toolbar is never created on iOS), RCT1 path (no directory picker).
+Drawing engine is hidden where only one engine is built (iOS has OpenGL
+disabled), and "use native load/save window" where the UI context has no file
+picker, as classic does. Not mapped: the Emscripten export/import buttons
+(web build only).
