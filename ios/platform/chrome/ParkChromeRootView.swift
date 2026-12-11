@@ -29,6 +29,13 @@ struct ParkChromeRootView: View {
                     .chromeSlot(.view)
                 BuildCluster(model: model, trayAxis: axes.buildTray, hammerLeads: axes.buildHammerLeads)
                     .chromeSlot(.build)
+                if ChromeRegionPlanner.verticalDivision(inputs, .standard) != nil, inputs.hingeOpen != false {
+                    // Open iPhone Duo: Mac-style tool strip in the trailing pane.
+                    ChromeToolbarStrip { item in
+                        model.queue(item.action)
+                    }
+                    .chromeSlot(.toolbar)
+                }
             }
         }
         .ignoresSafeArea()

@@ -795,31 +795,22 @@ struct GlassToolGroup: View {
     var scale: CGFloat = 1
     var tintIcons: Bool = false
     @ObservedObject var model: MacParkChromeModel
-    @Environment(\.chromeGlass) private var glass
-
-    @Namespace private var glassNS
 
     var body: some View {
-        let pitch = spacing * scale
-        GlassEffectContainer(spacing: pitch + 18) {
-            HStack(spacing: pitch) {
-                ForEach(items) { widx in
-                    GlassToolbarButton(
-                        widx: widx,
-                        scale: scale,
-                        iconTint: tintIcons ? plateTint : nil,
-                        model: model
-                    )
-                    .glassEffectUnion(id: unionID, namespace: glassNS)
-                }
-            }
-            .padding(.horizontal, 10 * scale)
-            .padding(.vertical, 8 * scale)
-            .background(glass.allowsOpacityBoosts ? GlassChrome.clearDimming : .clear, in: Capsule())
-            // Reduce Transparency / Increase Contrast: untinted regular glass.
-            .glassEffect(
-                glass.allowsOpacityBoosts ? GlassChrome.clearPlate(tint: plateTint, opacity: plateOpacity) : .regular,
-                in: .capsule
+        ChromeToolbarGroup(
+            items: items,
+            unionID: unionID,
+            plateTint: plateTint,
+            plateOpacity: plateOpacity,
+            dimming: 0.28,
+            spacing: spacing,
+            scale: scale
+        ) { widx in
+            GlassToolbarButton(
+                widx: widx,
+                scale: scale,
+                iconTint: tintIcons ? plateTint : nil,
+                model: model
             )
         }
     }
