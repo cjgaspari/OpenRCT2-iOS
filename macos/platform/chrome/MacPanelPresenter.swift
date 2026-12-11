@@ -65,6 +65,17 @@ final class MacPanelPresenter: ChromePanelPresenting {
         if ChromePanels.presenter == nil {
             ChromePanels.presenter = shared
         }
+        // Shared UI Lab / Style Lab prefs → Mac title chrome, glass HUD,
+        // menu bar and AppKit glass panels.
+        ChromeUILabPrefs.onSurfaceChanged = { surface, enabled, toggled in
+            if toggled, surface == .menuBar {
+                MacMenuBar.setEnabled(enabled)
+            }
+            surface.rawValue.withCString { OpenRCT2MacUINotifySurfaceChanged($0) }
+        }
+        ChromeGlassStyleKnobs.onApply = {
+            MacGlassPanelHost.applyLiveChrome()
+        }
     }
 
     private struct Layout {
@@ -75,6 +86,9 @@ final class MacPanelPresenter: ChromePanelPresenting {
         var resizable = true
         /// Panels with per-request content are rebuilt instead of refocused.
         var rebuildsWhenOpen = false
+        /// The developer labs stay readable: a standard floating utility
+        /// panel, not under the glass being tested.
+        var utility = false
     }
 
     private func layout(for kind: ChromePanelKind) -> Layout {
@@ -98,6 +112,10 @@ final class MacPanelPresenter: ChromePanelPresenting {
         case .assetPacks: return Layout(size: NSSize(width: 420, height: 280))
         case .changelog: return Layout(size: NSSize(width: 560, height: 420), rebuildsWhenOpen: true)
         case .progress, .networkStatus: return Layout(size: NSSize(width: 400, height: 90))
+        case .glassStyleLab:
+            return Layout(size: NSSize(width: 360, height: 560), minSize: NSSize(width: 320, height: 420), utility: true)
+        case .uiLab:
+            return Layout(size: NSSize(width: 400, height: 560), minSize: NSSize(width: 320, height: 360), utility: true)
         }
     }
 
@@ -121,8 +139,16 @@ final class MacPanelPresenter: ChromePanelPresenting {
                 panels[kind] = nil
             } else {
                 panel.makeKeyAndOrderFront(nil)
+                if layout.utility {
+                    NSApp.activate(ignoringOtherApps: true)
+                }
                 return true
             }
+        }
+
+        if layout.utility {
+            panels[kind] = presentUtilityPanel(request: request, layout: layout)
+            return true
         }
 
         let root = ChromePanelContent(request: request, progress: progress)
@@ -140,6 +166,31 @@ final class MacPanelPresenter: ChromePanelPresenting {
         }
         panels[kind] = panel
         return true
+    }
+
+    private func presentUtilityPanel(request: ChromePanelRequest, layout: Layout) -> NSPanel {
+        let panel = NSPanel(
+            contentRect: NSRect(origin: .zero, size: layout.size),
+            styleMask: [.titled, .closable, .resizable, .utilityWindow],
+            backing: .buffered,
+            defer: false
+        )
+        panel.title = request.title
+        panel.isFloatingPanel = true
+        panel.level = .floating
+        panel.hidesOnDeactivate = false
+        panel.isReleasedWhenClosed = false
+        if let minSize = layout.minSize {
+            panel.minSize = minSize
+        }
+        let host = NSHostingView(rootView: ChromePanelContent(request: request))
+        host.frame = panel.contentView?.bounds ?? .zero
+        host.autoresizingMask = [.width, .height]
+        panel.contentView = host
+        panel.center()
+        panel.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        return panel
     }
 
     func updateProgress(_ kind: ChromePanelKind, current: UInt32, total: UInt32) {
@@ -170,78 +221,10 @@ final class MacPanelPresenter: ChromePanelPresenting {
         return true
     }
 
-    func optionsInterfaceRows() -> AnyView? {
-        AnyView(MacOptionsInterfaceRows())
-    }
-
     var canChangeShortcuts: Bool { true }
 
     func changeShortcut(id: String) {
         _ = MacChangeShortcutAlert.present(id: id)
-    }
-}
-
-// MARK: - Options → Interface (Mac glass HUD prefs)
-
-private struct MacOptionsInterfaceRows: View {
-    var body: some View {
-        glassScaleControls
-        newsToastEdgePicker
-        Toggle("Tint toolbar icons by group", isOn: Binding(
-            get: { MacUILabPrefs.shared.tintToolbarIcons },
-            set: { MacUILabPrefs.shared.tintToolbarIcons = $0 }
-        ))
-        .controlSize(.small)
-        Section("Toolbar buttons") {
-            ForEach(MacToolbarWIDX.optionsList) { widx in
-                if widx == .zoomOut {
-                    EmptyView()
-                } else if widx == .zoomIn {
-                    Toggle("Zoom", isOn: widx.shownBinding)
-                        .controlSize(.small)
-                } else {
-                    Toggle(widx.help, isOn: widx.shownBinding)
-                        .controlSize(.small)
-                }
-            }
-        }
-    }
-
-    private var newsToastEdgePicker: some View {
-        Picker("News toast", selection: Binding(
-            get: { MacUILabPrefs.shared.newsToastEdge },
-            set: { MacUILabPrefs.shared.newsToastEdge = $0 }
-        )) {
-            ForEach(MacNewsToastEdge.allCases) { edge in
-                Text(edge.title).tag(edge)
-            }
-        }
-        .pickerStyle(.segmented)
-        .controlSize(.small)
-    }
-
-    private var glassScaleControls: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text("Glass UI size")
-                Spacer()
-                Text("\(Int((MacUILabPrefs.shared.glassChromeScale * 100).rounded()))%")
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-            }
-            Slider(
-                value: Binding(
-                    get: { MacUILabPrefs.shared.glassChromeScale },
-                    set: { MacUILabPrefs.shared.glassChromeScale = $0 }
-                ),
-                in: 1.0...2.0,
-                step: 0.25
-            )
-            .controlSize(.small)
-            Text("Default 100% is the smallest glass HUD. Separate from classic window scale.")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-        }
     }
 }
 

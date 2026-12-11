@@ -45,11 +45,19 @@ namespace OpenRCT2::Ui::Chrome
         changelog = 14, // arg: 0 changelog, 1 contributors, 2 new version
         progress = 15, // text: caption
         networkStatus = 16, // text: caption
+        glassStyleLab = 17, // Swift-initiated developer labs
+        uiLab = 18,
     };
 
     /**
-     * Shows a native panel. `surfaceId` is the Mac UI Lab surface that may
-     * switch it back to the classic engine window (ignored elsewhere).
+     * UI Lab gate: false when the user switched this native surface back to
+     * the classic engine window (persisted; Mac and iPhone/iPad).
+     */
+    bool NativeSurfaceEnabled(const char* surfaceId);
+
+    /**
+     * Shows a native panel. `surfaceId` is the UI Lab surface that may
+     * switch it back to the classic engine window.
      * Returns false when the caller should open the engine window instead.
      */
     bool PresentPanel(

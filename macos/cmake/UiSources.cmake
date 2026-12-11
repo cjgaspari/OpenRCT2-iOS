@@ -28,6 +28,8 @@ set(OPENRCT2_UI_SWIFT_SOURCES
     "${ROOT_DIR}/shared/ChromeKit/ChromePanelStyle.swift"
     "${ROOT_DIR}/shared/ChromeKit/ChromeSettingsPanels.swift"
     "${ROOT_DIR}/shared/ChromeKit/ChromeInfoPanels.swift"
+    "${ROOT_DIR}/shared/ChromeKit/ChromeInterfacePrefs.swift"
+    "${ROOT_DIR}/shared/ChromeKit/ChromeLabPanels.swift"
     "${ROOT_DIR}/macos/platform/chrome/MacGlassChrome.swift"
     "${ROOT_DIR}/macos/platform/chrome/MacGlassToast.swift"
     "${ROOT_DIR}/macos/platform/chrome/MacToolbarMenus.swift"

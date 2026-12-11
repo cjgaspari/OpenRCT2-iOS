@@ -30,6 +30,9 @@ enum ChromePanelKind: Int32 {
     case changelog = 14
     case progress = 15
     case networkStatus = 16
+    /// Developer labs (Develop / Debug menus, debugging tools on).
+    case glassStyleLab = 17
+    case uiLab = 18
 
     /// Progress and network status are non-blocking status surfaces.
     var isStatus: Bool { self == .progress || self == .networkStatus }
@@ -57,6 +60,8 @@ enum ChromePanelKind: Int32 {
             }
         case .progress: return "Progress"
         case .networkStatus: return "Network"
+        case .glassStyleLab: return "Glass Style Lab"
+        case .uiLab: return "UI Lab"
         }
     }
 }
@@ -133,8 +138,6 @@ protocol ChromePanelPresenting: AnyObject {
     func updateProgress(_ kind: ChromePanelKind, current: UInt32, total: UInt32)
     func close(_ kind: ChromePanelKind)
     func presentPrompt(_ prompt: ChromePromptRequest) -> Bool
-    /// Extra rows for Options → Interface (the Mac glass HUD prefs), if any.
-    func optionsInterfaceRows() -> AnyView?
     /// Whether a keyboard chord can be recorded (not on touch).
     var canChangeShortcuts: Bool { get }
     func changeShortcut(id: String)

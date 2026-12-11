@@ -520,3 +520,40 @@ park with no classic window.
 - The iOS system status bar (time, Wi-Fi, battery) is hidden: on chrome
   attach the SDL window is made borderless, which SDL's UIKit view
   controller maps to `prefersStatusBarHidden`.
+
+## iOS Interface parity and the labs (`touch/ios-interface-labs`)
+
+- Shared Interface rows: `ChromeInterfaceRows` (ChromeKit
+  `ChromeLabPanels.swift`, moved from the Mac presenter) is the Options →
+  Interface glass section on both platforms: Glass UI size, News toast (Mac),
+  tint toolbar icons by group, and the glass toolbar buttons list. The prefs
+  (`ChromeUILabPrefs`, the glass toolbar visibility, `ChromeGlassStyleKnobs`)
+  moved to ChromeKit `ChromeInterfacePrefs.swift` with the same
+  `openrct2.mac.ui.*` keys and defaults; the Mac keeps its old names as
+  aliases. The presenter's `optionsInterfaceRows()` is gone.
+- On iOS these rows drive the shared desktop toolbar (Mac interface on the
+  open Duo / iPad): button visibility (Debug follows Debugging tools, as on
+  the Mac), icon tint, and Glass UI size (multiplies the 1.3 touch scale and
+  the 62 pt button pitch; also the bottom pills).
+- Hidden on iOS: News toast (iOS has no news toast); Multiplayer and Chat
+  toolbar buttons (multiplayer is outside the touch release, so the iOS
+  toolbar never shows them).
+- Labs: `ChromeGlassStyleLabPanel` and `ChromeUILabPanel` (shared) open
+  through the panel presenter as `ChromePanelKind.glassStyleLab` /
+  `.uiLab`. Mac: Develop menu ⌥⌘U / ⌥⌘G, same floating utility panels and
+  sizes as before. iOS: Mac interface → Debug menu → UI Lab… / Glass Style
+  Lab… (Debug button shows when Debugging tools is on). The compact layout
+  has no debug/develop entry, so none was added.
+- Style Lab knobs are the shared `chromeGlassBase` on iOS too
+  (`.chromeGlassStyleLabTokens()` on the iOS chrome root, so the glass
+  controls, browsers and panel sheets follow live). Tint and Force darkAqua
+  are Mac-only (they style the AppKit NSGlassEffectView panels).
+- UI Lab gates iOS: chrome-core `NativeSurfaceEnabled` now asks the shared
+  Swift gate (`OpenRCT2ChromeUINativeEnabled`) on iOS as well, covering the
+  panels, alerts, progress and network status; the iOS scenario picker
+  (`OpenNativeScenarioSelect`) and saved-game load/save browser
+  (`NativeLoadSaveOpen`, park type) check `scenarioSelect` / `loadPark` /
+  `savePark`. Hidden on iOS: Title / startup, Park glass HUD, macOS menu
+  bar (Mac-only chrome with no iOS classic fallback). Same defaults as the
+  Mac, so iOS progress now uses the classic engine window unless "Prefer
+  classic in-game progress" is turned off.

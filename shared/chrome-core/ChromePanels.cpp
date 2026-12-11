@@ -85,21 +85,23 @@ extern "C" bool OpenRCT2ChromePromptShow(
     int32_t promptId, bool isTextInput, const char* title, const char* message, const char* button0,
     const char* button1, const char* button2, const char* initial, int32_t maxLength);
 
-#if defined(__APPLE__) && defined(__MACH__) && TARGET_OS_OSX
-// Mac UI Lab: each native surface can fall back to the classic window.
-extern "C" bool OpenRCT2MacUINativeEnabled(const char* surfaceId);
+#if defined(__APPLE__) && defined(__MACH__) && (TARGET_OS_OSX || TARGET_OS_IOS)
+// UI Lab (ChromeKit ChromeInterfacePrefs.swift): each native surface can fall
+// back to the classic window, on the Mac and iPhone/iPad alike.
+extern "C" bool OpenRCT2ChromeUINativeEnabled(const char* surfaceId);
 #endif
+
+bool OpenRCT2::Ui::Chrome::NativeSurfaceEnabled([[maybe_unused]] const char* surfaceId)
+{
+#if defined(__APPLE__) && defined(__MACH__) && (TARGET_OS_OSX || TARGET_OS_IOS)
+    return surfaceId == nullptr || OpenRCT2ChromeUINativeEnabled(surfaceId);
+#else
+    return true;
+#endif
+}
 
 namespace
 {
-    bool NativeSurfaceEnabled([[maybe_unused]] const char* surfaceId)
-    {
-#if defined(__APPLE__) && defined(__MACH__) && TARGET_OS_OSX
-        return surfaceId == nullptr || OpenRCT2MacUINativeEnabled(surfaceId);
-#else
-        return true;
-#endif
-    }
 
     bool IsMainThread()
     {

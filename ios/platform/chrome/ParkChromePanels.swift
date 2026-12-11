@@ -75,8 +75,6 @@ final class ParkChromePanelCenter: ChromePanelPresenting {
         onPresentationChanged?()
     }
 
-    func optionsInterfaceRows() -> AnyView? { nil }
-
     var canChangeShortcuts: Bool { false }
 
     func changeShortcut(id: String) {}
