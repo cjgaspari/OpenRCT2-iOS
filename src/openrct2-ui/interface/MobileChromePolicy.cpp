@@ -52,6 +52,15 @@ namespace OpenRCT2::Ui
         }
     }
 
+    bool ShouldSkipWindowCreate(WindowClass cls)
+    {
+        // newsTickerInvalidateNewsItem() creates the ticker directly. Its
+        // caller ignores the result, so skipping creation is safe; other
+        // chrome windows are dereferenced after Create and are suppressed in
+        // OpenWindow instead.
+        return cls == WindowClass::newsTicker && !ShouldCreateDesktopChromeWindows();
+    }
+
     std::optional<ScreenCoordsXY> GetPlatformAutoPosition(ScreenSize screenSize, ScreenSize windowSize)
     {
 #if OPENRCT2_TOUCH_IOS
