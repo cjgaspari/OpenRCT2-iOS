@@ -7,10 +7,10 @@
 #include "NativeChrome.iOS.h"
 
 #include "IOSUIKitWindow.iOS.h"
-#include "NativeChromeActionRouting.iOS.h"
 #include "NativeChromeOverlay.iOS.h"
 #include "NativeChromeInternal.iOS.h"
-#include "NativeChromeParkState.iOS.h"
+#include "chrome-core/ChromeActionRouter.h"
+#include "chrome-core/ParkStateSnapshot.h"
 #include "NativeLoadSave.iOS.h"
 #include "NativeScenarioPicker.iOS.h"
 
@@ -103,7 +103,8 @@ namespace
 
 extern "C" void OpenRCT2TouchChromeHandleAction(int32_t code, int32_t extra)
 {
-    QueueChromeAction(code, OpenRCT2::Ui::NativeChromeActionLogName(code), extra);
+    QueueChromeAction(
+        code, OpenRCT2::Ui::Chrome::ChromeActionLogName(OpenRCT2::Ui::Chrome::ChromeActionFromCode(code)), extra);
 }
 
 // OpenRCT2TouchNativeChrome lives in NativeChromeOverlay.iOS.mm
@@ -120,7 +121,7 @@ namespace OpenRCT2::Ui
     namespace
     {
         bool _chromeHasLastState = false;
-        NativeChromeParkStateSnapshot _chromeLastState{};
+        Chrome::ParkStateSnapshot _chromeLastState{};
 
         void AttachOnMainThread(SDL_Window* window)
         {
@@ -211,7 +212,7 @@ namespace OpenRCT2::Ui
         }
     #endif
 
-        const NativeChromeParkStateSnapshot state = NativeChromeCaptureParkStateSnapshot();
+        const Chrome::ParkStateSnapshot state = Chrome::CaptureParkStateSnapshot(NativeScenarioPickerIsOpen());
         const BOOL parkOpenChanged = !_chromeHasLastState || state.Open != _chromeLastState.Open;
         const BOOL chromeStateChanged = !_chromeHasLastState || state.Paused != _chromeLastState.Paused
             || state.Speed != _chromeLastState.Speed || state.ViewportFlags != _chromeLastState.ViewportFlags;
@@ -287,8 +288,13 @@ namespace OpenRCT2::Ui
             TOUCH_OS_LOG_INFO("[OpenRCT2Touch] native load/save: invoked action %d", event.user.code);
             return true;
         }
-        if (NativeChromeRouteParkAction(event.user.code, extra))
+        // Park actions run only while a park is on screen. Touch chrome centres
+        // the engine windows it opens, clear of the floating controls.
+        if (Chrome::ChromeParkIsOpen(NativeScenarioPickerIsOpen()))
         {
+            Chrome::ChromeRouterOptions options{};
+            options.centreOpenedWindows = true;
+            Chrome::RouteChromeAction(Chrome::ChromeActionFromCode(event.user.code), extra, options);
             TOUCH_OS_LOG_INFO("[OpenRCT2Touch] native chrome: invoked action %d", event.user.code);
         }
         return true;

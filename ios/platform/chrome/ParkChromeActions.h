@@ -13,53 +13,8 @@
 extern "C" {
 #endif
 
-enum
-{
-    kNativeChromeBuildNewRide = 1,
-    kNativeChromeTrees = 2,
-    kNativeChromePaths = 3,
-    kNativeChromeLand = 4,
-    kNativeChromeWater = 5,
-    kNativeChromeClearScenery = 6,
-    kNativeChromeRideList = 7,
-    kNativeChromeParkInformation = 8,
-    kNativeChromeStaffList = 9,
-    kNativeChromeGuestList = 10,
-    kNativeChromeFinances = 11,
-    kNativeChromeResearch = 12,
-    kNativeChromeRecentNews = 13,
-    kNativeChromeMap = 14,
-    kNativeChromeExtraViewport = 15,
-    kNativeChromeViewClipping = 16,
-    kNativeChromeTransparency = 17,
-    kNativeChromeLoadSave = 18,
-    kNativeChromeOptions = 19,
-    kNativeChromeAbout = 20,
-    kNativeChromeCheats = 21,
-    kNativeChromeTileInspector = 22,
-    kNativeChromePause = 23,
-    kNativeChromeGameSpeed = 24,
-    kNativeChromeZoomIn = 25,
-    kNativeChromeZoomOut = 26,
-    kNativeChromeRotateCW = 27,
-    kNativeChromeViewUnderground = 28,
-    kNativeChromeViewSeeThroughRides = 29,
-    kNativeChromeViewSeeThroughScenery = 30,
-    kNativeChromeViewGuests = 31,
-    kNativeChromeViewStaff = 32,
-    kNativeChromeViewPathIssues = 33,
-    kNativeChromeViewHeightMarks = 34,
-    kNativeChromeQuitToMenu = 35,
-    kNativeChromeScenarioStart = 36,
-    kNativeChromeScenarioCancel = 37,
-    kNativeChromeScenarioSource = 38,
-    kNativeChromeScenarioPreview = 39,
-    kNativeChromeLoadSaveSelect = 40,
-    kNativeChromeLoadSaveCancel = 41,
-    kNativeChromeLoadSaveCommit = 42,
-    kNativeChromeLoadGame = 43,
-    kNativeChromeExtraXor = -1,
-};
+// Action codes: OpenRCT2::Ui::Chrome::ChromeAction (shared/chrome-core/ChromeAction.h).
+
 
 void* OpenRCT2TouchChromeAttach(void* parentView, void (*onAction)(int32_t, int32_t));
 void OpenRCT2TouchChromeDetach(void* session);

@@ -4,26 +4,23 @@
  * OpenRCT2 Touch is licensed under the GNU General Public License version 3.
  *****************************************************************************/
 
-#include "NativeChromeParkState.iOS.h"
+#include "ParkStateSnapshot.h"
 
-#include "NativeScenarioPicker.iOS.h"
+#include <openrct2-ui/interface/Window.h>
+#include <openrct2/Context.h>
+#include <openrct2/Game.h>
+#include <openrct2/GameState.h>
+#include <openrct2/OpenRCT2.h>
+#include <openrct2/audio/Audio.h>
+#include <openrct2/interface/Viewport.h>
+#include <openrct2/interface/WindowClasses.h>
+#include <openrct2/scenes/SceneManager.h>
+#include <openrct2/ui/WindowManager.h>
+#include <openrct2/world/Weather.h>
 
-#include <TargetConditionals.h>
-
-#if TARGET_OS_IOS
-
-    #include <openrct2-ui/interface/Window.h>
-    #include <openrct2/Context.h>
-    #include <openrct2/Game.h>
-    #include <openrct2/GameState.h>
-    #include <openrct2/OpenRCT2.h>
-    #include <openrct2/interface/Viewport.h>
-    #include <openrct2/scenes/SceneManager.h>
-    #include <openrct2/ui/WindowManager.h>
-
-namespace OpenRCT2::Ui
+namespace OpenRCT2::Ui::Chrome
 {
-    bool NativeChromeParkIsOpen()
+    bool ChromeParkIsOpen(bool platformModalOpen)
     {
         auto* context = OpenRCT2::GetContext();
         if (context == nullptr)
@@ -53,7 +50,7 @@ namespace OpenRCT2::Ui
             || windowMgr->FindByClass(WindowClass::titleLogo) != nullptr
             || windowMgr->FindByClass(WindowClass::titleExit) != nullptr
             || windowMgr->FindByClass(WindowClass::titleOptions) != nullptr
-            || windowMgr->FindByClass(WindowClass::scenarioSelect) != nullptr || NativeScenarioPickerIsOpen())
+            || windowMgr->FindByClass(WindowClass::scenarioSelect) != nullptr || platformModalOpen)
         {
             return false;
         }
@@ -61,17 +58,19 @@ namespace OpenRCT2::Ui
         return true;
     }
 
-    NativeChromeParkStateSnapshot NativeChromeCaptureParkStateSnapshot()
+    ParkStateSnapshot CaptureParkStateSnapshot(bool platformModalOpen)
     {
-        NativeChromeParkStateSnapshot snapshot{};
-        snapshot.Open = NativeChromeParkIsOpen() ? 1 : 0;
+        ParkStateSnapshot snapshot{};
+        snapshot.Open = ChromeParkIsOpen(platformModalOpen) ? 1 : 0;
         if (snapshot.Open == 0)
         {
             return snapshot;
         }
 
         snapshot.Paused = GameIsPaused() ? 1 : 0;
+        snapshot.PausedByUser = (gGamePaused & GAME_PAUSED_NORMAL) != 0 ? 1 : 0;
         snapshot.Speed = gGameSpeed;
+        snapshot.Muted = Audio::gGameSoundsOff ? 1 : 0;
 
         auto* mainWindow = WindowGetMain();
         if (mainWindow != nullptr && mainWindow->viewport != nullptr)
@@ -83,10 +82,11 @@ namespace OpenRCT2::Ui
         snapshot.Cash = gameState.park.cash;
         snapshot.Guests = gameState.park.numGuestsInPark;
         snapshot.Rating = gameState.park.rating;
+        snapshot.Year = gameState.date.GetYear();
         snapshot.Month = gameState.date.GetMonth();
         snapshot.Day = gameState.date.GetDay();
+        snapshot.Temperature = gameState.weatherCurrent.temperature;
+        snapshot.WeatherType = static_cast<int32_t>(gameState.weatherCurrent.weatherType);
         return snapshot;
     }
-} // namespace OpenRCT2::Ui
-
-#endif // TARGET_OS_IOS
+} // namespace OpenRCT2::Ui::Chrome
