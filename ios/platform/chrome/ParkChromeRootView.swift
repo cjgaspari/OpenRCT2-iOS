@@ -147,6 +147,30 @@ struct ViewToolsSheet: View {
                     .listRowBackground(Color.clear)
                     .accessibilityIdentifier("openrct2.touch.alwaysSimplifiedLayout")
 
+                    Picker(selection: $model.defaultBuildView) {
+                        ForEach(ParkChromeBuildView.allCases) { option in
+                            Text(option.title).tag(option)
+                        }
+                    } label: {
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Default Build view")
+                                    .font(.body.weight(.semibold))
+                                Text("What the Build hammer opens")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        } icon: {
+                            ChromeSymbol(
+                                systemImage: ChromeMenuCatalog.buildSheetSymbol,
+                                primary: .orange,
+                                secondary: .yellow)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .listRowBackground(Color.clear)
+                    .accessibilityIdentifier("openrct2.touch.defaultBuildView")
+
                     ForEach(ChromeMenuCatalog.viewToggles) { item in
                         Toggle(isOn: model.toggleBinding(for: item.action)) {
                             ChromeMenuRow(item: item)

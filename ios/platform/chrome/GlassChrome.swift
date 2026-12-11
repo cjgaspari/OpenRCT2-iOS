@@ -210,7 +210,11 @@ struct ViewRotateCluster: View {
 /// Build hammer on the trailing thumb (the only tinted control). Tapping it
 /// morphs a tray of build tools out of the hammer (glassEffectID); the last
 /// tray button opens the full Build sheet. The tray stacks upward when it
-/// fits, else sideways toward the middle of the screen.
+/// fits, else sideways toward the middle of the screen. A sideways tray
+/// scrolls when `ChromeRegionLayout` offers less width than it needs (the
+/// planner clamps it short of View/rotate, inside the safe area); the hammer
+/// stays put above the scroll view. With "Default Build view" set to List the
+/// hammer opens the Build sheet instead.
 struct BuildCluster: View {
     @Bindable var model: ParkChromeModel
     var trayAxis: ChromeAxis
@@ -221,23 +225,58 @@ struct BuildCluster: View {
 
     var body: some View {
         GlassEffectContainer(spacing: glass.clusterSpacing) {
-            stack {
-                if hammerLeads && trayAxis == .horizontal {
-                    hammer
-                    tray
-                } else {
+            if trayAxis == .horizontal {
+                scrollingRow
+            } else {
+                VStackLayout(spacing: glass.clusterSpacing) {
                     tray
                     hammer
                 }
             }
         }
-        .fixedSize()
+        .fixedSize(horizontal: trayAxis == .vertical, vertical: true)
+        .onChange(of: model.defaultBuildView) { _, newValue in
+            if newValue == .list {
+                closeTray()
+            }
+        }
     }
 
-    private var stack: AnyLayout {
-        trayAxis == .vertical
-            ? AnyLayout(VStackLayout(spacing: glass.clusterSpacing))
-            : AnyLayout(HStackLayout(spacing: glass.clusterSpacing))
+    /// The horizontal tray: the same row as before (tray and hammer, same
+    /// spacing, same glass IDs) inside a horizontal scroll view, with a clear
+    /// slot where the hammer sits. The real hammer is layered over that slot,
+    /// so it never scrolls away and the tray still morphs out of it.
+    private var scrollingRow: some View {
+        let edge: Alignment = hammerLeads ? .leading : .trailing
+        return ZStack(alignment: edge) {
+            ScrollView(.horizontal) {
+                HStack(spacing: glass.clusterSpacing) {
+                    if hammerLeads {
+                        hammerSlot
+                        tray
+                    } else {
+                        tray
+                        hammerSlot
+                    }
+                }
+            }
+            .scrollIndicators(.hidden)
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+            .defaultScrollAnchor(hammerLeads ? .leading : .trailing)
+            .defaultScrollAnchor(hammerLeads ? .leading : .trailing, for: .sizeChanges)
+            // Clip just outside the row so the glass edge is not cut while
+            // overflowing bubbles stay inside the safe area.
+            .scrollClipDisabled()
+            .clipShape(Rectangle().inset(by: -glass.clusterSpacing))
+            hammer
+                .zIndex(1)
+        }
+    }
+
+    private var hammerSlot: some View {
+        Color.clear
+            .frame(width: glass.minimumHitTarget, height: glass.minimumHitTarget)
+            .accessibilityHidden(true)
     }
 
     @ViewBuilder
@@ -268,6 +307,10 @@ struct BuildCluster: View {
 
     private var hammer: some View {
         Button {
+            if !isTrayOpen, model.defaultBuildView == .list {
+                model.presentBuildTools()
+                return
+            }
             withAnimation(.bouncy) {
                 isTrayOpen.toggle()
             }

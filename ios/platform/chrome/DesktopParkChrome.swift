@@ -123,6 +123,15 @@ private struct DesktopToolbarMenu: View {
             Toggle(isOn: $model.alwaysSimplifiedLayout) {
                 Label("Always Use Simplified iPhone Layout", systemImage: "iphone")
             }
+            Picker(selection: $model.defaultBuildView) {
+                ForEach(ParkChromeBuildView.allCases) { option in
+                    Text(option.title).tag(option)
+                }
+            } label: {
+                Label("Default Build View", systemImage: ChromeMenuCatalog.buildSheetSymbol)
+            }
+            .pickerStyle(.menu)
+            .accessibilityIdentifier("openrct2.touch.defaultBuildView")
             Divider()
             // iOS apps never quit themselves (HIG): no "Exit OpenRCT2".
             DesktopMenuRows(entries: [.item("Quit to Menu", .quitToMenu)], onSelect: model.send)
