@@ -10,6 +10,7 @@
 #include "NativeChromeOverlay.iOS.h"
 #include "NativeChromeInternal.iOS.h"
 #include "chrome-core/ChromeActionRouter.h"
+#include "chrome-core/ChromePanels.h"
 #include "chrome-core/ParkStateSnapshot.h"
 #include "NativeLoadSave.iOS.h"
 #include "NativeScenarioPicker.iOS.h"
@@ -195,6 +196,10 @@ namespace OpenRCT2::Ui
 
     void NativeChromeTick()
     {
+        // Native panel prompts answered from SwiftUI run here, on the game
+        // loop, never inside the SwiftUI callback.
+        Chrome::DrainPanelPrompts();
+
         if (_nativeChromeInstance == nil)
         {
             return;

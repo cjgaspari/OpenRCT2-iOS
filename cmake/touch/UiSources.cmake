@@ -3,11 +3,13 @@
 
 set(OPENRCT2_UI_SWIFT_SOURCES "")
 
-# Shared chrome core (action vocabulary, router, park/browser snapshots) for
-# the iPhone/iPad and Mac Liquid Glass chrome.
+# Shared chrome core (action vocabulary, router, park/browser snapshots,
+# native panel bridges and prompts) for the iPhone/iPad and Mac Liquid Glass
+# chrome.
 if (OPENRCT2_IOS OR OPENRCT2_MACOS)
     list(APPEND OPENRCT2_UI_SOURCES
         "${ROOT_DIR}/shared/chrome-core/ChromeActionRouter.cpp"
+        "${ROOT_DIR}/shared/chrome-core/ChromePanels.cpp"
         "${ROOT_DIR}/shared/chrome-core/ChromeSnapshots.cpp"
         "${ROOT_DIR}/shared/chrome-core/ParkStateSnapshot.cpp")
 endif ()

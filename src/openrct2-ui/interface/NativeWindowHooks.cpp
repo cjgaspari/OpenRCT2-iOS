@@ -16,10 +16,17 @@
     #define OPENRCT2_MAC_GLASS 0
 #endif
 
-#if OPENRCT2_MAC_GLASS
+// Mac Liquid Glass and iPhone/iPad share the ChromeKit native panels.
+#if defined(__APPLE__) && defined(__MACH__) && (TARGET_OS_OSX || TARGET_OS_IOS)
+    #define OPENRCT2_NATIVE_PANELS 1
+#else
+    #define OPENRCT2_NATIVE_PANELS 0
+#endif
+
+#if OPENRCT2_NATIVE_PANELS
     #include "../windows/Windows.h"
     #include "FileBrowser.h"
-    #include "MacNativeUI.h"
+    #include "chrome-core/ChromePanels.h"
 
     #include <algorithm>
     #include <cstdio>
@@ -39,19 +46,22 @@
     #include <openrct2/ui/WindowManager.h>
     #include <sstream>
     #include <vector>
+#endif
+
+#if OPENRCT2_MAC_GLASS
+    #include "MacNativeUI.h"
 
 extern "C" void OpenRCT2MacNativeErrorToast(const char* message);
 #endif
 
 namespace OpenRCT2::Ui
 {
-#if OPENRCT2_MAC_GLASS
-    static CloseCallback gMacProgressOnClose = nullptr;
-
+#if OPENRCT2_NATIVE_PANELS
     bool OpenNativeWindow(WindowClass cls)
     {
         switch (cls)
         {
+    #if OPENRCT2_MAC_GLASS
             // UI Lab titleStartup: native Mac title chrome replaces these.
             case WindowClass::titleMenu:
             case WindowClass::titleVersion:
@@ -59,35 +69,15 @@ namespace OpenRCT2::Ui
             case WindowClass::titleLogo:
             case WindowClass::titleExit:
                 return OpenRCT2MacUINativeEnabled("titleStartup");
-            case WindowClass::assetPacks:
-                return OpenRCT2MacNativeAssetPacksPresent();
-            case WindowClass::cheats:
-                return OpenRCT2MacNativeCheatsPresent();
-            case WindowClass::customCurrencyConfig:
-                return OpenRCT2MacNativeCustomCurrencyPresent();
-            case WindowClass::debugPaint:
-                return OpenRCT2MacNativeDebugPaintPresent();
-            case WindowClass::recentNews:
-                return OpenRCT2MacNativeRecentNewsPresent();
-            case WindowClass::options:
-                return OpenRCT2MacNativeOptionsPresent();
-            case WindowClass::savePrompt:
-                return OpenRCT2MacNativeSavePromptPresent();
-            case WindowClass::keyboardShortcutList:
-                return OpenRCT2MacNativeShortcutKeysPresent();
-            case WindowClass::themes:
-                return OpenRCT2MacNativeThemesPresent();
-            case WindowClass::transparency:
-                return OpenRCT2MacNativeTransparencyPresent();
-            case WindowClass::viewClipping:
-                return OpenRCT2MacNativeViewClippingPresent();
+    #endif
             default:
-                return false;
+                return Chrome::PresentPanelForWindowClass(cls);
         }
     }
 
-    bool NativeErrorToast(std::string_view buffer)
+    bool NativeErrorToast([[maybe_unused]] std::string_view buffer)
     {
+    #if OPENRCT2_MAC_GLASS
         // CJ HIG 3A: errors share the bottom-centre Liquid Glass toast with news.
         std::string plain;
         plain.reserve(buffer.size());
@@ -110,6 +100,9 @@ namespace OpenRCT2::Ui
         Audio::Play(Audio::SoundId::error, 100, ContextGetWidth() / 2);
         OpenRCT2MacNativeErrorToast(plain.c_str());
         return true;
+    #else
+        return false;
+    #endif
     }
 
     bool NativeTextInput(
@@ -118,37 +111,37 @@ namespace OpenRCT2::Ui
     {
         const char* titleStr = LanguageGetString(title);
         const auto descStr = FormatStringIDLegacy(description, descriptionArgs.Data());
-        const size_t cap = static_cast<size_t>(std::max(maxLength, 1)) + 1;
-        std::vector<char> buf(cap);
-        const int32_t ok = OpenRCT2MacNativeTextInput(
-            titleStr != nullptr ? titleStr : "", descStr.c_str(), existingText != nullptr ? existingText : "", buf.data(),
-            buf.size());
-        if (ok == 1 && callWindow != nullptr)
-        {
-            callWindow->onTextInput(callWidget, buf.data());
-        }
-        return true;
+        // Never hold the window across the async gap (iOS answers later): find
+        // it again by class and number when the answer arrives.
+        const auto cls = callWindow != nullptr ? callWindow->classification : WindowClass::null;
+        const auto number = callWindow != nullptr ? callWindow->number : WindowNumber{};
+        return Chrome::PromptText(
+            titleStr != nullptr ? titleStr : "", descStr, existingText != nullptr ? existingText : "",
+            static_cast<size_t>(std::max(maxLength, 1)), [cls, number, callWidget](bool ok, std::string text) {
+                if (!ok || cls == WindowClass::null)
+                    return;
+                if (auto* w = GetWindowManager()->FindByNumber(cls, number); w != nullptr)
+                    w->onTextInput(callWidget, text);
+            });
     }
 
     bool NativeTextInput(
         std::string_view title, std::string_view description, std::string_view initialValue, size_t maxLength,
         const std::function<void(std::string_view)>& callback, const std::function<void()>& cancelCallback)
     {
-        const size_t cap = std::max(maxLength, size_t{ 1 }) + 1;
-        std::vector<char> buf(cap);
-        const int32_t ok = OpenRCT2MacNativeTextInput(
-            std::string(title).c_str(), std::string(description).c_str(), std::string(initialValue).c_str(), buf.data(),
-            buf.size());
-        if (ok == 1)
-        {
-            if (callback)
-                callback(buf.data());
-        }
-        else if (cancelCallback)
-        {
-            cancelCallback();
-        }
-        return true;
+        return Chrome::PromptText(
+            title, description, initialValue, std::max(maxLength, size_t{ 1 }),
+            [callback, cancelCallback](bool ok, std::string text) {
+                if (ok)
+                {
+                    if (callback)
+                        callback(text);
+                }
+                else if (cancelCallback)
+                {
+                    cancelCallback();
+                }
+            });
     }
 
     bool NativeTrackDeletePrompt(TrackDesignFileRef* tdFileRef)
@@ -159,21 +152,21 @@ namespace OpenRCT2::Ui
         char message[512];
         std::snprintf(
             message, sizeof(message), "Are you sure you want to permanently delete \"%s\"?", tdFileRef->name.c_str());
-        const int32_t choice = OpenRCT2MacNativeAlertConfirm("Delete File", message, "Delete", "Cancel", nullptr);
-        if (choice == 0)
-        {
-            const auto tdPath = tdFileRef->path;
-            if (TrackRepositoryDelete(tdPath))
-            {
-                GetWindowManager()->CloseByClass(WindowClass::manageTrackDesign);
-                Windows::WindowTrackDesignListReloadTracks();
-            }
-            else
-            {
-                ContextShowError(STR_CANT_DELETE_TRACK_DESIGN, STR_FILE_IS_WRITE_PROTECTED_OR_LOCKED, {});
-            }
-        }
-        return true;
+        // Copy the path: the file ref may be gone when the answer arrives.
+        return Chrome::PromptConfirm(
+            "Delete File", message, "Delete", "Cancel", {}, false, [tdPath = tdFileRef->path](int32_t choice) {
+                if (choice != 0)
+                    return;
+                if (TrackRepositoryDelete(tdPath))
+                {
+                    GetWindowManager()->CloseByClass(WindowClass::manageTrackDesign);
+                    Windows::WindowTrackDesignListReloadTracks();
+                }
+                else
+                {
+                    ContextShowError(STR_CANT_DELETE_TRACK_DESIGN, STR_FILE_IS_WRITE_PROTECTED_OR_LOCKED, {});
+                }
+            });
     }
 
     bool NativeObjectLoadError(
@@ -191,7 +184,8 @@ namespace OpenRCT2::Ui
                 rows << typeStr;
             rows << '\n';
         }
-        return OpenRCT2MacNativeObjectLoadErrorPresent(path != nullptr ? path : "", rows.str().c_str());
+        return Chrome::PresentPanel(
+            Chrome::ChromePanelKind::objectLoadError, "objectLoadError", 0, path != nullptr ? path : "", rows.str());
     }
 
     bool NativeChangelog(WindowView personality)
@@ -209,7 +203,7 @@ namespace OpenRCT2::Ui
                 p = 0;
                 break;
         }
-        return OpenRCT2MacNativeChangelogPresent(p);
+        return Chrome::PresentPanel(Chrome::ChromePanelKind::changelog, "changelog", p);
     }
 
     bool NativeOverwritePrompt(
@@ -218,65 +212,64 @@ namespace OpenRCT2::Ui
         char message[512];
         std::snprintf(
             message, sizeof(message), "\"%.*s\" already exists. Overwrite it?", static_cast<int>(name.size()), name.data());
-        const int32_t choice = OpenRCT2MacNativeAlertConfirm("Overwrite File", message, "Overwrite", "Cancel", nullptr);
-        if (choice == 0)
-        {
-            FileBrowser::Select(std::string(path).c_str(), action, type, trackDesign);
-        }
-        return true;
+        // The track design belongs to the load/save window, which stays open
+        // under the prompt, as it does under the classic overwrite window.
+        return Chrome::PromptConfirm(
+            "Overwrite File", message, "Overwrite", "Cancel", {}, false,
+            [pathCopy = std::string(path), action, type, trackDesign](int32_t choice) {
+                if (choice == 0)
+                    FileBrowser::Select(pathCopy.c_str(), action, type, trackDesign);
+            });
     }
 
-    bool NativeProgressOpen(const std::string& text, CloseCallback onClose)
+    bool NativeProgressOpen(const std::string& text, [[maybe_unused]] CloseCallback onClose)
     {
-        gMacProgressOnClose = onClose;
-        return OpenRCT2MacNativeProgressPresent(text.c_str());
+        return Chrome::ProgressOpen(text);
     }
 
     void NativeProgressSet(uint32_t currentProgress, uint32_t totalCount)
     {
-        OpenRCT2MacNativeProgressSet(currentProgress, totalCount);
+        Chrome::ProgressSet(currentProgress, totalCount);
     }
 
     void NativeProgressClose()
     {
-        gMacProgressOnClose = nullptr;
-        OpenRCT2MacNativeProgressClose();
+        Chrome::ProgressClose();
     }
 
     bool NativeNetworkStatusOpen(const std::string& text)
     {
-        return OpenRCT2MacNativeNetworkStatusPresent(text.c_str());
+        return Chrome::NetworkStatusOpen(text);
     }
 
     void NativeNetworkStatusClose()
     {
-        OpenRCT2MacNativeNetworkStatusClose();
+        Chrome::NetworkStatusClose();
     }
 
     bool NativeResetShortcutsPrompt(const std::function<void()>& resetActiveTab)
     {
-        const int32_t choice = OpenRCT2MacNativeAlertConfirm(
-            "Reset Shortcuts", "Reset all shortcuts on the active tab to defaults?", "Reset", "Cancel", nullptr);
-        if (choice == 0 && resetActiveTab)
-        {
-            resetActiveTab();
-        }
-        return true;
+        return Chrome::PromptConfirm(
+            "Reset Shortcuts", "Reset all shortcuts on the active tab to defaults?", "Reset", "Cancel", {}, false,
+            [resetActiveTab](int32_t choice) {
+                if (choice == 0 && resetActiveTab)
+                    resetActiveTab();
+            });
     }
 
     bool NativeFireStaffPrompt(const Peep* peep)
     {
-        return peep != nullptr && OpenRCT2MacNativeFireStaffPresent(static_cast<uint16_t>(peep->id.ToUnderlying()));
+        return peep != nullptr && Chrome::PromptFireStaff(static_cast<uint16_t>(peep->id.ToUnderlying()));
     }
 
     bool NativeRideDemolishPrompt(const Ride& ride, bool refurbish)
     {
-        return OpenRCT2MacNativeDemolishRidePresent(static_cast<uint16_t>(ride.id.ToUnderlying()), refurbish);
+        return Chrome::PromptDemolishRide(static_cast<uint16_t>(ride.id.ToUnderlying()), refurbish);
     }
 
     bool NativeNewCampaign(int16_t campaignType)
     {
-        return OpenRCT2MacNativeNewCampaignPresent(campaignType);
+        return Chrome::PresentPanel(Chrome::ChromePanelKind::newCampaign, "newCampaign", campaignType);
     }
 #else
     bool OpenNativeWindow(WindowClass)

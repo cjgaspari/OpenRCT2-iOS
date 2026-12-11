@@ -14,6 +14,7 @@
     #include "MacCocoaWindow.h"
     #include "MacNativeUI.h"
     #include "chrome-core/ChromeActionRouter.h"
+    #include "chrome-core/ChromePanels.h"
     #include "chrome-core/ParkStateSnapshot.h"
 
     #include <SDL.h>
@@ -70,6 +71,7 @@ void OpenRCT2MacChromeSetNewsToast(void* session, const char* message, bool show
 void OpenRCT2MacChromeSetParkChromeVisible(void* session, bool visible);
 void OpenRCT2MacChromeSetTitleChromeVisible(void* session, bool visible);
 void OpenRCT2MacMenuBarSetEnabled(bool enabled);
+void OpenRCT2MacPanelsRegister(void);
 }
 
 namespace
@@ -202,12 +204,6 @@ namespace OpenRCT2::Ui
             const auto action = ChromeActionFromCode(code);
             LOG_INFO("Mac Liquid Glass chrome action=%s (%d) extra=%d", ChromeActionLogName(action), code, extra);
 
-            // The native shortcuts panel replaces the engine window when present.
-            if (action == ChromeAction::keyboardShortcuts && OpenRCT2MacNativeShortcutKeysPresent())
-            {
-                return;
-            }
-
             ChromeRouterOptions options{};
             options.cancelToolBeforeSave = true;
             if (!RouteChromeAction(action, extra, options))
@@ -285,6 +281,10 @@ namespace OpenRCT2::Ui
         {
             MacNativeChromeDetach();
 
+            // Shared ChromeKit panels (Options, Cheats, prompts, ...) work even
+            // when the glass HUD is skipped below.
+            OpenRCT2MacPanelsRegister();
+
             NSWindow* nsWindow = MacCocoaWindowFromSdl(window);
             if (nsWindow == nil)
             {
@@ -351,6 +351,9 @@ namespace OpenRCT2::Ui
     {
         @autoreleasepool
         {
+            // Answers from native prompts run here, on the game loop.
+            Chrome::DrainPanelPrompts();
+
             // Fullscreen→windowed can restore an opaque titlebar; heal every tick.
             if (MacImmersiveTitlebarNeedsReapply(gMacChromeWindow))
                 MacApplyImmersiveTitlebar(gMacChromeWindow);
