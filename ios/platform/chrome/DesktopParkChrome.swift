@@ -8,7 +8,7 @@ import SwiftUI
 
 /// The Mac Liquid Glass park chrome on a large touch screen (the open iPhone
 /// Duo inner display, iPad): the shared ChromeKit toolbar groups along the top
-/// with SwiftUI pop-up menus, and the status and date panels along the bottom.
+/// with SwiftUI pop-up menus, and the status and date pills along the bottom.
 /// `ChromeRegionPlanner.interfaceMode` decides when it shows.
 struct DesktopParkChrome: View {
     @Bindable var model: ParkChromeModel
@@ -34,16 +34,16 @@ struct DesktopParkChrome: View {
 
             GlassEffectContainer(spacing: 24) {
                 HStack(alignment: .bottom, spacing: 12) {
-                    DesktopStatusPanel(
+                    ChromeParkStatusPill(
                         cash: model.cash,
-                        guests: "\(model.guests) guests",
-                        rating: "Rating \(model.rating)",
+                        guests: model.guests,
+                        rating: model.rating,
                         scale: scale,
                         identifier: "openrct2.touch.desktopStatus")
                     Spacer(minLength: 8)
-                    DesktopDateWeatherPanel(
+                    ChromeDateWeatherPill(
                         date: model.date,
-                        temp: model.temperature,
+                        temperature: model.temperature,
                         weather: model.weather,
                         scale: scale,
                         identifier: "openrct2.touch.desktopDate")

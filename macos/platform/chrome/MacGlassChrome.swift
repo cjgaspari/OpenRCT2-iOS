@@ -363,23 +363,24 @@ struct MacParkChromeOverlay: View {
                 let scale = min(chromeScale, max(1.0, geo.size.width / 520))
                 GlassEffectContainer(spacing: 24 * scale) {
                     HStack(alignment: .bottom, spacing: 12) {
-                        DesktopStatusPanel(
+                        ChromeParkStatusPill(
                             cash: model.statusCash,
                             guests: model.statusGuests,
                             rating: model.statusRating,
                             scale: scale
                         )
                         Spacer(minLength: 8)
-                        DesktopDateWeatherPanel(
+                        ChromeDateWeatherPill(
                             date: model.statusDate,
-                            temp: model.statusTemp,
+                            temperature: model.statusTemp,
                             weather: model.statusWeather,
                             scale: scale
                         )
                     }
+                    .frame(maxHeight: .infinity, alignment: .bottom)
                 }
             }
-            .frame(height: 72 * chromeScale)
+            .frame(height: 44 * chromeScale)
         }
     }
 
