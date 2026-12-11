@@ -6,8 +6,12 @@
 
 import Foundation
 
-/// Keep these values in sync with `ChromeAction` in `shared/chrome-core/ChromeAction.h`.
-enum ParkChromeAction: Int32 {
+/// Semantic chrome actions shared by the iPhone/iPad and Mac chrome.
+///
+/// Keep these values identical to the C++ `ChromeAction` enum in
+/// `shared/chrome-core/ChromeAction.h`: the raw value is the action code sent
+/// across the C bridge.
+enum ChromeAction: Int32 {
     case constructRide = 1
     case scenery = 2
     case footpath = 3
@@ -55,7 +59,8 @@ enum ParkChromeAction: Int32 {
     static let extraXor: Int32 = -1
 }
 
-enum ParkChromeViewportFlag {
+/// Viewport flag bits mirrored from upstream `VIEWPORT_FLAG_*`.
+enum ChromeViewportFlag {
     static let undergroundInside: UInt32 = 1 << 0
     static let hideRides: UInt32 = 1 << 1
     static let hideScenery: UInt32 = 1 << 2

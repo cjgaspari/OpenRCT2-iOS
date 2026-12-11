@@ -7,7 +7,19 @@ list(APPEND OPENRCT2_UI_MM_SOURCES
     "${ROOT_DIR}/macos/platform/MacCocoaWindow.mm"
     "${ROOT_DIR}/macos/platform/MacNativeChrome.mm"
     "${ROOT_DIR}/macos/platform/MacNativeUI.mm")
+# Shared ChromeKit sources are listed in both the iOS and Mac UI targets.
 set(OPENRCT2_UI_SWIFT_SOURCES
+    "${ROOT_DIR}/shared/ChromeKit/ChromeAction.swift"
+    "${ROOT_DIR}/shared/ChromeKit/ChromeMenuCatalog.swift"
+    "${ROOT_DIR}/shared/ChromeKit/ChromeMenuViews.swift"
+    "${ROOT_DIR}/shared/ChromeKit/ChromeGlassTokens.swift"
+    "${ROOT_DIR}/shared/ChromeKit/ChromeGlassControls.swift"
+    "${ROOT_DIR}/shared/ChromeKit/ParkChromeModel.swift"
+    "${ROOT_DIR}/shared/ChromeKit/ScenarioPickerModel.swift"
+    "${ROOT_DIR}/shared/ChromeKit/LoadSaveModel.swift"
+    "${ROOT_DIR}/shared/ChromeKit/ChromeBrowserStyle.swift"
+    "${ROOT_DIR}/shared/ChromeKit/ScenarioPickerBrowser.swift"
+    "${ROOT_DIR}/shared/ChromeKit/LoadSaveBrowser.swift"
     "${ROOT_DIR}/macos/platform/chrome/MacGlassChrome.swift"
     "${ROOT_DIR}/macos/platform/chrome/MacGlassToast.swift"
     "${ROOT_DIR}/macos/platform/chrome/MacToolbarMenus.swift"

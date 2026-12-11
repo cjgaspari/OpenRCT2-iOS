@@ -229,7 +229,8 @@ enum MacToolbarWIDX: Int32, CaseIterable, Identifiable {
 
 enum GlassChrome {
     static let session = Color.blue
-    static let construct = Color.orange
+    /// Primary-action tint from the shared ChromeKit glass tokens.
+    static let construct = ChromeGlassTokens.standard.primaryActionTint
     static let manage = Color.purple
     static let money = Color.green
     static let weather = Color.cyan
@@ -281,15 +282,47 @@ enum MacToolbarIconStore {
 
 @MainActor
 final class MacParkChromeModel: ObservableObject {
-    @Published var statusCash = "—"
-    @Published var statusGuests = "—"
-    @Published var statusRating = "—"
-    @Published var statusDate = "—"
-    @Published var statusTemp = "—"
-    @Published var statusWeather = "—"
-    @Published var isPaused = false
-    @Published var isMuted = false
-    @Published var speed: UInt8 = 1
+    /// Shared ChromeKit park state (status, pause/mute/speed). Observation
+    /// tracks reads through the forwarding properties below, so SwiftUI views
+    /// that read them refresh without `@Published`.
+    let park = ParkChromeModel()
+
+    var statusCash: String {
+        get { park.cash }
+        set { park.cash = newValue }
+    }
+    var statusGuests: String {
+        get { park.guests }
+        set { park.guests = newValue }
+    }
+    var statusRating: String {
+        get { park.rating }
+        set { park.rating = newValue }
+    }
+    var statusDate: String {
+        get { park.date }
+        set { park.date = newValue }
+    }
+    var statusTemp: String {
+        get { park.temperature }
+        set { park.temperature = newValue }
+    }
+    var statusWeather: String {
+        get { park.weather }
+        set { park.weather = newValue }
+    }
+    var isPaused: Bool {
+        get { park.isPaused }
+        set { park.isPaused = newValue }
+    }
+    var isMuted: Bool {
+        get { park.isMuted }
+        set { park.isMuted = newValue }
+    }
+    var speed: UInt8 {
+        get { park.speed }
+        set { park.speed = newValue }
+    }
     @Published var iconMode: MacToolbarIconMode = MacToolbarIconMode.current
     @Published var versionString: String = "OpenRCT2"
     /// In-game glass HUD (toolbar + status). Off on title or when UI Lab disables parkChrome.

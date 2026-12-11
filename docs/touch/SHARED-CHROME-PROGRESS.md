@@ -19,12 +19,117 @@ Verification for every step:
 
 | Step | Track | Branch | Status | Merge commit | Verification | Needs CJ |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1. Shared action core (C++), iOS on it | A | `touch/chrome-core` | in progress | | | |
-| 2. Mac on the router, drop WIDX/DDIDX replay | A | `touch/mac-router` | not started | | | |
-| 3. ChromeKit models, menu catalog, glass tokens, bridge set | B | `touch/chromekit` | in progress | | | |
-| 4. Shared scenario picker + load/save views | B | `touch/shared-browsers` | not started | | | |
-| 5. iPhone ParkChromeRootView + ChromeRegion layout | - | `touch/iphone-chrome-region` | not started | | | |
+| 1. Shared action core (C++), iOS on it | A | `touch/chrome-core` | merged | see git log (`Merge touch/chrome-core`) | headless checksum unchanged; iOS sim build; sim verify iphone+ipad | none (no visible change) |
+| 2. Mac on the router, drop WIDX/DDIDX replay | A | `touch/mac-router` | in progress | | | |
+| 3. ChromeKit models, menu catalog, glass tokens, bridge set | B | `touch/chromekit` | merged (bridge rename left to step 2) | `Merge touch/chromekit` | headless; iOS sim build; sim verify iphone+ipad; Mac Glass launch (chrome attached) | glass look on iPhone/iPad/Mac |
+| 4. Shared scenario picker + load/save views | B | `touch/chromekit` | merged | `Merge touch/chromekit` | as step 3 | picker + load/save sheets on Duo (portrait/landscape), iPad, Mac panels |
+| 5. iPhone ParkChromeRootView + ChromeRegion layout | C | `touch/iphone-chrome-region` | in progress (agent) | | | |
 | 6. Mac toolbar to SwiftUI glass, labs to debug menu | - | `touch/mac-swiftui-toolbar` | not started | | | |
 | 7. Duo inner display via hinge | - | `touch/duo-inner-display` | not started | | | |
 
 ## Notes
+
+### Step 1 (Track A) — shared C++ chrome core
+
+`shared/chrome-core/`: `ChromeAction.h` (one vocabulary; codes 1-43 are the
+old iOS `kNativeChrome*` values, 44-81 add the Mac file/view/debug/cheat/
+title/toast commands), `ChromeActionRouter.{h,cpp}` (calls game/window APIs
+directly; `centreOpenedWindows` for touch, `cancelToolBeforeSave` for Mac),
+`ParkStateSnapshot.{h,cpp}` (park-open gate + status/state snapshot incl.
+year, temperature, weather, mute, user pause), `ChromeSnapshots.{h,cpp}`
+(scenario picker and load/save JSON). Compiled for iOS and Mac via
+`cmake/touch/UiSources.cmake`; `${ROOT_DIR}/shared` is on the include path
+(`cmake/touch/UiTarget.cmake`). iOS router/park-state files deleted; the
+scenario picker and load/save `.mm` files keep only platform glue.
+
+### Step 3 (Track B) — ChromeKit models, menu catalog, glass tokens
+
+Branch `touch/chromekit`. New fork-owned folder `shared/ChromeKit/`, listed in
+both `ios/cmake/UiSources.cmake` (module `OpenRCT2TouchChrome`) and
+`macos/cmake/UiSources.cmake` (module `OpenRCT2MacChrome`).
+
+- Moved from `ios/platform/chrome` (git renames): `ChromeAction.swift` (was
+  `ParkChromeActions.swift`; enum `ParkChromeAction` -> `ChromeAction`,
+  `ParkChromeViewportFlag` -> `ChromeViewportFlag`, raw values unchanged ==
+  `kNativeChrome*`), `ChromeMenuCatalog.swift` (was `ParkMenuCatalog.swift`;
+  `ParkMenuItem` -> `ChromeMenuItem`), `ParkChromeModel.swift`,
+  `ScenarioPickerModel.swift`, `LoadSaveModel.swift`.
+- `ParkChromeModel` now also holds `isMuted`, `temperature`, `weather`; the
+  touch-only layout prefs (swap bottom controls, Duo right chrome) sit behind
+  `#if os(iOS)`. The Mac `MacParkChromeModel` keeps its toast/icon/title
+  state but its status/pause/mute/speed are now forwarding properties over a
+  shared `park: ParkChromeModel` (no behaviour change; bridges unchanged).
+- Menu catalog: `ChromeMenuItem` (id, title, subtitle, SF Symbols,
+  `ChromeAction`) plus `playback`/`camera` groups, `sections`,
+  `item(id:)`, Mac menu bar key equivalents (`shortcut`) and a transitional
+  `macLegacy` WIDX/DDIDX pair per entry. `ChromeMenuRow`, `ChromeMenuLabel`,
+  `ChromeSymbol` (was `MenuRow`/`ParkMenuLabel`/`ParkChromeSymbol`) moved to
+  `ChromeMenuViews.swift`.
+- Glass tokens: `ChromeGlassTokens.standard` = locked Mac Style Lab defaults
+  (regular glass, 18 pt glass corners, 20 pt plate corners, 0.15 dimming, no
+  panel tint, orange primary-action tint only, 44 pt minimum target, 8 pt
+  cluster spacing). Read via `@Environment(\.chromeGlass)`, which turns off
+  the custom opacity boosts (dimming, frost, clear glass, translucent labels)
+  under Reduce Transparency or Increase Contrast. iOS `ViewRotateCluster`,
+  `BuildCluster`, status/pause capsule padding, and the Mac Style Lab knob
+  defaults/Reset and `MacGlassTextPlate` read the tokens. `GlassIconButton`
+  and `ChromeGlassCluster` (unused on iOS today) moved to ChromeKit
+  `ChromeGlassControls.swift`.
+- Net (step 3 code commit): 745 insertions, 352 deletions across 15 files;
+  iOS `GlassChrome.swift` shrank by ~220 lines (controls and menu views moved
+  to ChromeKit), the Mac model dropped its parallel `@Published` park state.
+  Most added lines are the Mac adoption tables (shortcuts, legacy commands)
+  and token docs.
+- Verification: `run-macos-headless.sh` checksum
+  25232284e49cf2cb000000000000000000000000; `build-ios.sh sim` "iOS app bundle
+  passed". Simulator and Mac Glass launch not run (lead runs after merge).
+
+Still needed from Track A (step 2): the Mac toolbar menus
+(`MacToolbarMenus.swift`) and menu bar (`MacMenuBar.swift`) still build their
+own NSMenus and send TopToolbar WIDX/DDIDX codes. Once the Mac routes
+`ChromeAction` codes, rebuild those menus from `ChromeMenuCatalog.sections`
+and delete `ChromeMenuItem.macLegacy` / `macLegacyCommands`. Mac-only commands
+with no `ChromeAction` code yet (mute, rotate anticlockwise, transparent
+water, remove base land/vertical faces, see-through vehicles/vegetation/paths/
+supports, the three separate height-mark toggles, screenshots, object
+selection, inventions, scenario options, sandbox/clearance/support cheats,
+console, debug paint, multiplayer, chat, close window(s), keyboard shortcuts,
+new game, exit) need codes in the shared C++ `ChromeAction` enum first.
+
+### Step 4 (Track B) — shared scenario picker and load/save browsers
+
+Done on the same branch (`touch/chromekit`) right after step 3.
+
+- New ChromeKit views, based on the Mac `MacTitleBrowsers.swift` design:
+  `ScenarioPickerBrowser` (source selector — segmented when it fits, else a
+  pull-down — scenario list with category headers, detail pane with preview,
+  description/objective, and a pinned Start button) and `LoadSaveBrowser`
+  (file list, name field when saving, footer with count, optional Refresh,
+  Load/Save), plus `ChromeBrowserStyle.swift` (platform metrics, label
+  colours, plate/list/row helpers). Lists and rows use plain backgrounds and
+  the shared rounded selection fill; glass only on the footer/Start buttons.
+  The Mac keeps its token text plate under lists (`#if os(macOS)`).
+- iOS: `ScenarioPickerView.swift` and `LoadSaveView.swift` deleted; the
+  inert sheet anchors (`ScenarioPickerRootView`, `LoadSaveRootView`) now live
+  in `ParkChromeRootView.swift` and present the shared views as
+  medium/large page sheets. Touch keeps 52 pt rows, Dynamic Type, large
+  primary buttons, tap-to-load / tap-to-overwrite (no hover or double-click),
+  and pushes the scenario detail as a page below 680 pt width (iPhone
+  portrait). The JSON data path is unchanged: the models still decode the
+  same `NativeScenarioPicker.iOS.mm` / `NativeLoadSave.iOS.mm` snapshots.
+- Mac: also on the shared views, with no C++ change. `MacTitleBrowsers.swift`
+  now adapts the pull-style C API into the shared models (scenario ids = row
+  indices of the active tab, rebuilt on `scenarioSource`; file ids = save
+  indices) and handles the model's `ChromeAction` codes in Swift. The Style
+  Lab knobs reach the shared views through `MacGlassTokensScope`
+  (`\.chromeGlassBase`). New on the Mac: an overwrite confirmation when saving
+  over an existing park.
+- Model additions: `present(snapshot:)`, `updateScenarios(_:)`,
+  `updateFiles(_:)`, `onRefresh`/`refresh()`; `selectSource` queues before
+  picking the preferred scenario so a host can load the source synchronously.
+- Net (step 4 code commit): about -1149/+1012 lines (-137) across iOS, Mac,
+  and ChromeKit.
+
+Lead visual checks: scenario picker and load/save sheets on iPhone Duo
+(portrait and landscape) and iPad (column layout); Mac Select Scenario, Load
+Saved Game, and Save Game panels (layout, preview, Style Lab ⌥⌘G still live).

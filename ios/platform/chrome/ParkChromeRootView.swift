@@ -64,14 +64,14 @@ struct BuildToolsSheet: View {
     var body: some View {
         ChromeToolsSheetScaffold(title: "Build", onClose: dismissSheet) {
             List {
-                ParkToolsButtonSection(title: nil, items: ParkMenuCatalog.build, onSelect: select)
+                ParkToolsButtonSection(title: nil, items: ChromeMenuCatalog.build, onSelect: select)
             }
             .listStyle(.plain)
             .modifier(ClearListBackground())
         }
     }
 
-    private func select(_ item: ParkMenuItem) {
+    private func select(_ item: ChromeMenuItem) {
         dismissSheet()
         model.queue(item.action)
     }
@@ -89,7 +89,7 @@ struct ViewToolsSheet: View {
     var body: some View {
         ChromeToolsSheetScaffold(title: "View", onClose: dismissSheet) {
             List {
-                ParkToolsButtonSection(title: "Windows", items: ParkMenuCatalog.viewWindows, onSelect: select)
+                ParkToolsButtonSection(title: "Windows", items: ChromeMenuCatalog.viewWindows, onSelect: select)
 
                 Section("Options") {
                     Toggle(isOn: $model.swapBottomControls) {
@@ -102,7 +102,7 @@ struct ViewToolsSheet: View {
                                     .foregroundStyle(.secondary)
                             }
                         } icon: {
-                            ParkChromeSymbol(
+                            ChromeSymbol(
                                 systemImage: "arrow.left.arrow.right",
                                 primary: .blue,
                                 secondary: .cyan)
@@ -122,7 +122,7 @@ struct ViewToolsSheet: View {
                                     .foregroundStyle(.secondary)
                             }
                         } icon: {
-                            ParkChromeSymbol(
+                            ChromeSymbol(
                                 systemImage: "sidebar.right",
                                 primary: .blue,
                                 secondary: .cyan)
@@ -131,9 +131,9 @@ struct ViewToolsSheet: View {
                     .listRowBackground(Color.clear)
                     .accessibilityIdentifier("openrct2.touch.duoRightChrome")
 
-                    ForEach(ParkMenuCatalog.viewToggles) { item in
+                    ForEach(ChromeMenuCatalog.viewToggles) { item in
                         Toggle(isOn: model.toggleBinding(for: item.action)) {
-                            MenuRow(item: item)
+                            ChromeMenuRow(item: item)
                         }
                         .listRowBackground(Color.clear)
                     }
@@ -165,7 +165,7 @@ struct ViewToolsSheet: View {
         }
     }
 
-    private func select(_ item: ParkMenuItem) {
+    private func select(_ item: ChromeMenuItem) {
         dismissSheet()
         model.queue(item.action)
     }
@@ -201,8 +201,8 @@ private struct ChromeToolsSheetScaffold<Content: View>: View {
 
 private struct ParkToolsButtonSection: View {
     var title: String?
-    let items: [ParkMenuItem]
-    let onSelect: (ParkMenuItem) -> Void
+    let items: [ChromeMenuItem]
+    let onSelect: (ChromeMenuItem) -> Void
 
     var body: some View {
         if let title {
@@ -221,7 +221,7 @@ private struct ParkToolsButtonSection: View {
             Button {
                 onSelect(item)
             } label: {
-                MenuRow(item: item)
+                ChromeMenuRow(item: item)
             }
             .listRowBackground(Color.clear)
         }
@@ -231,5 +231,59 @@ private struct ParkToolsButtonSection: View {
 private struct ClearListBackground: ViewModifier {
     func body(content: Content) -> some View {
         content.scrollContentBackground(.hidden)
+    }
+}
+
+/// Inert anchor that presents the shared ChromeKit scenario browser as a
+/// native medium sheet, so it reads like the View/Build tools rather than
+/// covering the whole scene.
+struct ScenarioPickerRootView: View {
+    @Bindable var model: ScenarioPickerModel
+
+    var body: some View {
+        Color.clear
+            .allowsHitTesting(false)
+            .sheet(isPresented: engineDrivenPresentation(model.isPresented, cancel: model.cancel)) {
+                ScenarioPickerBrowser(model: model)
+                    .modifier(ChromeBrowserSheet())
+            }
+    }
+}
+
+/// Inert anchor for the shared ChromeKit load/save browser sheet.
+struct LoadSaveRootView: View {
+    @Bindable var model: LoadSaveModel
+
+    var body: some View {
+        Color.clear
+            .allowsHitTesting(false)
+            .sheet(isPresented: engineDrivenPresentation(model.isPresented, cancel: model.cancel)) {
+                LoadSaveBrowser(model: model)
+                    .modifier(ChromeBrowserSheet())
+            }
+    }
+}
+
+/// Routes a user swipe-dismiss through the engine cancel path while the engine
+/// stays the source of truth for presentation.
+private func engineDrivenPresentation(_ isPresented: Bool, cancel: @escaping () -> Void) -> Binding<Bool> {
+    Binding(
+        get: { isPresented },
+        set: { newValue in
+            if !newValue, isPresented {
+                cancel()
+            }
+        }
+    )
+}
+
+/// Medium/large page sheet: works in portrait and landscape on iPhone and iPad.
+private struct ChromeBrowserSheet: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+            .presentationContentInteraction(.scrolls)
+            .presentationSizing(.page)
     }
 }

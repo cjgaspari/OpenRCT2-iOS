@@ -158,10 +158,7 @@ final class ParkChromeSession: NSObject {
     }
 
     func setStatus(cash: String, guests: String, rating: String, date: String) {
-        model.cash = cash
-        model.guests = guests
-        model.rating = rating
-        model.date = date
+        model.setStatus(cash: cash, guests: guests, rating: rating, date: date)
     }
 
     func presentScenarioPicker(snapshotJSON: String) {
