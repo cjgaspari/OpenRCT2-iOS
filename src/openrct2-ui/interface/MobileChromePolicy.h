@@ -14,7 +14,6 @@
 namespace OpenRCT2
 {
     enum class WindowClass : uint8_t;
-    enum class WindowView : uint8_t;
 } // namespace OpenRCT2
 
 namespace OpenRCT2::Ui
@@ -25,7 +24,7 @@ namespace OpenRCT2::Ui
      * Upstream window files stay untouched: the window manager asks this policy
      * once, at the shared open/create entry points, whether a desktop window
      * should be created or replaced by native chrome. Keep every platform
-     * decision here (keyed by WindowClass / WindowView) instead of adding
+     * decision here (keyed by WindowClass) instead of adding
      * `#if TARGET_OS_*` blocks to individual window files, so upstream merges
      * do not conflict.
      */
@@ -36,8 +35,10 @@ namespace OpenRCT2::Ui
     // True when the window manager must not open a desktop window for cls.
     bool IsWindowClassSuppressed(WindowClass cls);
 
-    // True when the window manager must not open a desktop window for view.
-    bool IsWindowViewSuppressed(WindowView view);
+    // True when WindowManager::Create must return nullptr for cls: a window
+    // that upstream creates directly (not through OpenWindow) is hidden, or a
+    // native platform window was shown in its place.
+    bool ShouldSkipWindowCreate(WindowClass cls);
 
     // Platform placement for auto-positioned windows; nullopt keeps the
     // upstream corner cascade.

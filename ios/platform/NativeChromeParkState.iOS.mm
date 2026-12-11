@@ -76,7 +76,7 @@ namespace OpenRCT2::Ui
         auto* mainWindow = WindowGetMain();
         if (mainWindow != nullptr && mainWindow->viewport != nullptr)
         {
-            snapshot.ViewportFlags = mainWindow->viewport->flags;
+            snapshot.ViewportFlags = mainWindow->viewport->flags.holder;
         }
 
         const auto& gameState = getGameState();

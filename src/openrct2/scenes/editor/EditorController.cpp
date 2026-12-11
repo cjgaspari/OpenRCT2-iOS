@@ -16,12 +16,14 @@
 #include "../../actions/ResultWithMessage.h"
 #include "../../audio/Audio.h"
 #include "../../core/EnumUtils.hpp"
-#include "../../drawing/Drawing.h"
+#include "../../drawing/Drawing.Screen.h"
+#include "../../drawing/Palette.h"
 #include "../../entity/EntityList.h"
 #include "../../entity/Guest.h"
 #include "../../entity/Staff.h"
 #include "../../localisation/Formatting.h"
 #include "../../localisation/LocalisationService.h"
+#include "../../localisation/StringIds.h"
 #include "../../management/Research.h"
 #include "../../object/DefaultObjects.h"
 #include "../../object/FootpathEntry.h"
@@ -79,7 +81,8 @@ namespace OpenRCT2::Editor
 
         // Reset loaded objects to just defaults
         // Load minimum required objects (like surface and edge)
-        for (const auto& entry : kMinimumRequiredObjects)
+        const auto& objectList = isInTrackDesignerOrManager() ? kMinimumRequiredObjectsDesigner : kMinimumRequiredObjects;
+        for (const auto& entry : objectList)
         {
             objectManager.LoadObject(entry);
         }
@@ -180,7 +183,7 @@ namespace OpenRCT2::Editor
 
         for (const auto& parkEntrance : gameState.park.entrances)
         {
-            int32_t direction = DirectionReverse(parkEntrance.direction);
+            Direction direction = DirectionReverse(parkEntrance.direction);
 
             switch (FootpathIsConnectedToMapEdge(parkEntrance, direction, 0))
             {
@@ -672,7 +675,7 @@ namespace OpenRCT2::Editor
         auto newPaletteEntry = ObjectEntryDescriptor(*item);
         if (objectManager.GetLoadedObject(newPaletteEntry) != nullptr || objectManager.LoadObject(newPaletteEntry) != nullptr)
         {
-            LoadPalette();
+            Drawing::LoadPalette();
         }
         else
         {
@@ -712,14 +715,10 @@ namespace OpenRCT2::Editor
             SetEveryRideEntryInvented();
 
             auto& objManager = GetContext()->GetObjectManager();
-            gameState.lastEntranceStyle = objManager.GetLoadedObjectEntryIndex("rct2.station.plain");
-            if (gameState.lastEntranceStyle == kObjectEntryIndexNull)
-            {
-                gameState.lastEntranceStyle = 0;
-            }
+            gameState.lastEntranceStyle = GetDefaultStationObject(objManager);
 
             gameState.editorStep = Editor::Step::rollerCoasterDesigner;
-            GfxInvalidateScreen();
+            Drawing::GfxInvalidateScreen();
         }
         else
         {
@@ -729,7 +728,7 @@ namespace OpenRCT2::Editor
             ContextBroadcastIntent(&intent);
 
             gameState.editorStep = Editor::Step::landscapeEditor;
-            GfxInvalidateScreen();
+            Drawing::GfxInvalidateScreen();
         }
     }
 
@@ -970,4 +969,22 @@ namespace OpenRCT2::Editor
 
         return numUnselectedObjects;
     }
+
+    static constexpr StringId kEditorStepNames[] = {
+        STR_EDITOR_STEP_OBJECT_SELECTION,       // Editor::Step::objectSelection
+        STR_EDITOR_STEP_LANDSCAPE_EDITOR,       // Editor::Step::landscapeEditor
+        STR_EDITOR_STEP_INVENTIONS_LIST_SET_UP, // Editor::Step::inventionsListSetUp
+        STR_EDITOR_STEP_OPTIONS_SELECTION,      // Editor::Step::optionsSelection
+        STR_EDITOR_STEP_OBJECTIVE_SELECTION,    // Editor::Step::objectiveSelection
+        STR_EDITOR_STEP_SCENARIO_DETAILS,       // Editor::Step::scenarioDetails
+        STR_EDITOR_STEP_SAVE_SCENARIO,          // Editor::Step::saveScenario
+        STR_EDITOR_STEP_ROLLERCOASTER_DESIGNER, // Editor::Step::rollerCoasterDesigner
+        STR_EDITOR_STEP_TRACK_DESIGNS_MANAGER,  // Editor::Step::designsManager
+    };
+
+    StringId getStepStringId(Step step)
+    {
+        return kEditorStepNames[EnumValue(step)];
+    }
+
 } // namespace OpenRCT2::Editor

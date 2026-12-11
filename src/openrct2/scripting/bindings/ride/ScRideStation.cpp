@@ -11,6 +11,7 @@
 
     #include "ScRideStation.hpp"
 
+    #include "../../../core/UnitConversion.h"
     #include "../../../ride/Ride.h"
 
 namespace OpenRCT2::Scripting
@@ -23,6 +24,7 @@ namespace OpenRCT2::Scripting
             JS_CGETSET_DEF("entrance", ScRideStation::entrance_get, ScRideStation::entrance_set),
             JS_CGETSET_DEF("exit", ScRideStation::exit_get, ScRideStation::exit_set),
             JS_CGETSET_DEF("queueTime", ScRideStation::queueTime_get, nullptr),
+            JS_CGETSET_DEF("segmentLength", ScRideStation::segmentLength_get, nullptr),
         };
         RegisterBase(ctx, "RideStation", Finalize, funcs);
     }
@@ -63,7 +65,7 @@ namespace OpenRCT2::Scripting
         auto station = GetRideStation(thisVal);
         if (station != nullptr)
         {
-            auto start = CoordsXYZ(station->Start, station->GetBaseZ());
+            auto start = CoordsXYZ(station->start, station->getBaseZ());
             return ToJSValue(ctx, start);
         }
         return JS_NULL;
@@ -76,9 +78,9 @@ namespace OpenRCT2::Scripting
         auto station = GetRideStation(thisVal);
         if (station != nullptr)
         {
-            auto start = JSToCoordsXYZ(ctx, value);
-            station->Start = { start.x, start.y };
-            station->SetBaseZ(start.z);
+            auto start = JStoCoordsXYZ(ctx, value);
+            station->start = { start.x, start.y };
+            station->setBaseZ(start.z);
         }
         return JS_UNDEFINED;
     }
@@ -86,7 +88,7 @@ namespace OpenRCT2::Scripting
     JSValue ScRideStation::length_get(JSContext* ctx, JSValue thisVal)
     {
         auto station = GetRideStation(thisVal);
-        return JS_NewInt32(ctx, station != nullptr ? station->Length : 0);
+        return JS_NewInt32(ctx, station != nullptr ? station->length : 0);
     }
 
     JSValue ScRideStation::length_set(JSContext* ctx, JSValue thisVal, JSValue value)
@@ -97,9 +99,15 @@ namespace OpenRCT2::Scripting
         auto station = GetRideStation(thisVal);
         if (station != nullptr)
         {
-            station->Length = valueInt;
+            station->length = valueInt;
         }
         return JS_UNDEFINED;
+    }
+
+    JSValue ScRideStation::segmentLength_get(JSContext* ctx, JSValue thisVal)
+    {
+        auto station = GetRideStation(thisVal);
+        return JS_NewInt32(ctx, station != nullptr ? ToHumanReadableRideLength(station->segmentLength) : 0);
     }
 
     JSValue ScRideStation::entrance_get(JSContext* ctx, JSValue thisVal)
@@ -107,7 +115,7 @@ namespace OpenRCT2::Scripting
         auto station = GetRideStation(thisVal);
         if (station != nullptr)
         {
-            return ToJSValue(ctx, station->Entrance.ToCoordsXYZD());
+            return ToJSValue(ctx, station->entrance.toCoordsXYZD());
         }
         return JS_NULL;
     }
@@ -119,7 +127,7 @@ namespace OpenRCT2::Scripting
         auto station = GetRideStation(thisVal);
         if (station != nullptr)
         {
-            station->Entrance = JSToCoordsXYZD(ctx, value);
+            station->entrance = JStoCoordsXYZD(ctx, value);
         }
         return JS_UNDEFINED;
     }
@@ -129,7 +137,7 @@ namespace OpenRCT2::Scripting
         auto station = GetRideStation(thisVal);
         if (station != nullptr)
         {
-            return ToJSValue(ctx, station->Exit.ToCoordsXYZD());
+            return ToJSValue(ctx, station->exit.toCoordsXYZD());
         }
         return JS_NULL;
     }
@@ -141,7 +149,7 @@ namespace OpenRCT2::Scripting
         auto station = GetRideStation(thisVal);
         if (station != nullptr)
         {
-            station->Exit = JSToCoordsXYZD(ctx, value);
+            station->exit = JStoCoordsXYZD(ctx, value);
         }
         return JS_UNDEFINED;
     }
@@ -149,7 +157,7 @@ namespace OpenRCT2::Scripting
     JSValue ScRideStation::queueTime_get(JSContext* ctx, JSValue thisVal)
     {
         auto station = GetRideStation(thisVal);
-        return JS_NewUint32(ctx, station != nullptr ? station->QueueTime : 0);
+        return JS_NewUint32(ctx, station != nullptr ? station->queueTime : 0);
     }
 
 } // namespace OpenRCT2::Scripting
