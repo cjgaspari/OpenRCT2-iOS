@@ -8,8 +8,7 @@ import SwiftUI
 
 /// One semantic chrome command: a stable id, user-facing title/subtitle,
 /// SF Symbols, and the `ChromeAction` code it sends. The same entries feed the
-/// iPhone/iPad menus and sheets, and are shaped so the Mac toolbar menus and
-/// menu bar can adopt them (see `macLegacy` and `shortcut`).
+/// iPhone/iPad menus and sheets; `shortcut` carries the Mac menu bar key.
 struct ChromeMenuItem: Identifiable {
     let id: String
     let title: String
@@ -22,20 +21,6 @@ struct ChromeMenuItem: Identifiable {
     var shortcut: KeyboardShortcut? {
         ChromeMenuCatalog.shortcuts[id]
     }
-
-    /// Transitional: the TopToolbar WIDX/DDIDX pair the Mac chrome sends today
-    /// for this command. Removed once the Mac routes semantic `ChromeAction`
-    /// codes (shared-chrome step 2).
-    var macLegacy: MacLegacyChromeCommand? {
-        ChromeMenuCatalog.macLegacyCommands[id]
-    }
-}
-
-/// A TopToolbar widget index plus optional dropdown index, as sent by the Mac
-/// toolbar menus and menu bar before they move to `ChromeAction` codes.
-struct MacLegacyChromeCommand: Equatable {
-    let widx: Int32
-    var ddidx: Int32 = 0
 }
 
 /// A titled group of catalog entries (one menu or menu section).
@@ -232,47 +217,6 @@ enum ChromeMenuCatalog {
         "seeThroughRides": KeyboardShortcut("3", modifiers: .command),
         "seeThroughScenery": KeyboardShortcut("4", modifiers: .command),
         "showGuests": KeyboardShortcut("6", modifiers: .command),
-    ]
-
-    /// TopToolbar WIDX (`WindowTopToolbarWidgetIdx`) / DDIDX pairs the Mac sends
-    /// today, keyed by item id. `heightMarks` and `viewOptions` have no single
-    /// legacy equivalent (the Mac splits height marks into three toggles).
-    static let macLegacyCommands: [String: MacLegacyChromeCommand] = [
-        "pause": .init(widx: 0),
-        "speed": .init(widx: 19),
-        "zoomOut": .init(widx: 3),
-        "zoomIn": .init(widx: 4),
-        "rotate": .init(widx: 6),
-        "land": .init(widx: 9),
-        "water": .init(widx: 10),
-        "scenery": .init(widx: 11),
-        "paths": .init(widx: 12),
-        "ride": .init(widx: 13),
-        "rides": .init(widx: 14),
-        "park": .init(widx: 15),
-        "staff": .init(widx: 16),
-        "guests": .init(widx: 17),
-        "clear": .init(widx: 18),
-        "finances": .init(widx: 22),
-        "research": .init(widx: 23),
-        "news": .init(widx: 24),
-        "map": .init(widx: 8, ddidx: 0),
-        "viewport": .init(widx: 8, ddidx: 1),
-        "clip": .init(widx: 7, ddidx: 18),
-        "transparency": .init(widx: 7, ddidx: 21),
-        "underground": .init(widx: 7, ddidx: 0),
-        "seeThroughRides": .init(widx: 7, ddidx: 5),
-        "seeThroughScenery": .init(widx: 7, ddidx: 8),
-        "showGuests": .init(widx: 7, ddidx: 11),
-        "showStaff": .init(widx: 7, ddidx: 12),
-        "pathIssues": .init(widx: 7, ddidx: 19),
-        "load": .init(widx: 1, ddidx: 1),
-        "save": .init(widx: 1, ddidx: 3),
-        "about": .init(widx: 1, ddidx: 9),
-        "options": .init(widx: 1, ddidx: 12),
-        "quit": .init(widx: 1, ddidx: 14),
-        "cheats": .init(widx: 20, ddidx: 0),
-        "inspector": .init(widx: 20, ddidx: 1),
     ]
 
     static let constructRideSymbol = "car.fill"

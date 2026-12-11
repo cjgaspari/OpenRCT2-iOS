@@ -41,4 +41,8 @@ namespace OpenRCT2::Ui::Chrome
     bool ChromeParkIsOpen(bool platformModalOpen);
 
     ParkStateSnapshot CaptureParkStateSnapshot(bool platformModalOpen);
+
+    // Reads the current park state without the park-open gate (Open is set
+    // to 1). For chrome that decides visibility itself, such as the Mac HUD.
+    ParkStateSnapshot ReadParkState();
 } // namespace OpenRCT2::Ui::Chrome

@@ -6,13 +6,15 @@
  * Locked UX (CJ): Option 1 gold layered dual-top Liquid Glass — separate
  * horizontal capsules matching kWidgetOrderLeftGroup / RightGroup. No full-span
  * top clear bar. Uniform .glass buttons (Construct ride not prominent).
- * Action codes == WindowTopToolbarWidgetIdx (WIDX_*).
+ * Buttons keep the classic TopToolbar order and ids (icon names, visibility
+ * defaults); every click sends a shared `ChromeCommand`.
  *****************************************************************************/
 
 import AppKit
 import SwiftUI
 
-/// Mirrors `WindowTopToolbarWidgetIdx` in TopToolbar.cpp — do not reorder.
+/// Toolbar buttons in classic TopToolbar order. Raw values are stable ids for
+/// icon file names and visibility defaults — do not renumber.
 enum MacToolbarWIDX: Int32, CaseIterable, Identifiable {
     case pause = 0
     case fileMenu = 1
@@ -43,6 +45,33 @@ enum MacToolbarWIDX: Int32, CaseIterable, Identifiable {
     case chat = 26
 
     var id: Int32 { rawValue }
+
+    /// The command a plain click sends; nil for buttons that open a menu.
+    var command: ChromeCommand? {
+        switch self {
+        case .pause: return ChromeCommand(.pause)
+        case .mute: return ChromeCommand(.toggleMute)
+        case .zoomOut: return ChromeCommand(.zoomOut)
+        case .zoomIn: return ChromeCommand(.zoomIn)
+        case .rotateAntiClockwise: return ChromeCommand(.rotateCCW)
+        case .rotateClockwise: return ChromeCommand(.rotateCW)
+        case .land: return ChromeCommand(.land)
+        case .water: return ChromeCommand(.water)
+        case .scenery: return ChromeCommand(.scenery)
+        case .path: return ChromeCommand(.footpath)
+        case .constructRide: return ChromeCommand(.constructRide)
+        case .rides: return ChromeCommand(.rideList)
+        case .park: return ChromeCommand(.parkInformation)
+        case .staff: return ChromeCommand(.staffList)
+        case .guests: return ChromeCommand(.guestList)
+        case .clearScenery: return ChromeCommand(.clearScenery)
+        case .finances: return ChromeCommand(.finances)
+        case .research: return ChromeCommand(.research)
+        case .news: return ChromeCommand(.recentNews)
+        case .chat: return ChromeCommand(.chat)
+        case .fileMenu, .viewMenu, .map, .fastForward, .cheats, .debug, .network: return nil
+        }
+    }
 
     /// Classic left group order (`kWidgetOrderLeftGroup`) excluding separator.
     static let playback: [MacToolbarWIDX] = [
@@ -406,29 +435,37 @@ final class MacParkChromeModel: ObservableObject {
     }
 
     func toastSubject() {
-        onAction(MacChromeToastAction.subject.rawValue, 0)
+        send(ChromeCommand(.newsSubject))
     }
 
     func toastLocate() {
-        onAction(MacChromeToastAction.locate.rawValue, 0)
+        send(ChromeCommand(.newsLocate))
     }
 
-    func queue(_ widx: MacToolbarWIDX, extra: Int32 = 0) {
-        onAction(widx.rawValue, extra)
-        if widx == .pause {
+    /// Sends a command to the C++ chrome core. Pause and mute flip at once so
+    /// the button state follows the click before the next status tick.
+    func send(_ command: ChromeCommand) {
+        if command.action == .about {
+            MacAboutPanel.show()
+            return
+        }
+        onAction(command.action.rawValue, command.extra)
+        if command.action == .pause {
             isPaused.toggle()
         }
-        if widx == .mute {
+        if command.action == .toggleMute {
             isMuted.toggle()
         }
     }
 
-    func queueTitle(_ action: MacChromeTitleAction, extra: Int32 = 0) {
-        onAction(action.rawValue, extra)
+    func queue(_ widx: MacToolbarWIDX) {
+        if let command = widx.command {
+            send(command)
+        }
     }
 
-    func forwardMenuCode(_ code: Int32, extra: Int32 = 0) {
-        onAction(code, extra)
+    func queueTitle(_ action: MacChromeTitleAction, extra: Int32 = 0) {
+        onAction(action.command.action.rawValue, extra)
     }
 
     func setVersion(_ version: String) {
@@ -438,24 +475,13 @@ final class MacParkChromeModel: ObservableObject {
 
     func handleToolbarClick(_ widx: MacToolbarWIDX, buttonView: NSView?) {
         if MacToolbarMenus.isMenuWidget(widx) {
-            MacToolbarMenus.popUp(for: widx, relativeTo: buttonView) { [weak self] index in
-                guard let self else { return }
-                if widx == .fileMenu, index == 9 {
-                    MacAboutPanel.show()
-                    return
-                }
-                self.queue(widx, extra: index)
+            MacToolbarMenus.popUp(for: widx, relativeTo: buttonView) { [weak self] command in
+                self?.send(command)
             }
             return
         }
         queue(widx)
     }
-}
-
-/// Extra chrome action codes (outside WIDX_* range) for toast / title buttons.
-enum MacChromeToastAction: Int32 {
-    case subject = 10001
-    case locate = 10002
 }
 
 /// Option 1 north star: layered dual-top capsules + bottom ParkInfo / DateInfo.

@@ -3,35 +3,120 @@
  *
  * OpenRCT2 Touch is licensed under the GNU General Public License version 3.
  *
- * NSMenu mirrors of classic TopToolbar dropdowns — same items / indices as
- * TopToolbar.cpp (FileMenuDdidx, ViewMenu, etc.). Labels are English stand-ins
- * for STR_* until localization bridge lands; order/indices stay 1:1.
+ * Mac toolbar pop-up menus and the menu bar's matching sections. Every row
+ * sends a shared `ChromeCommand` (shared/ChromeKit/ChromeAction.swift), routed
+ * by the C++ chrome core; no TopToolbar widget or dropdown indices.
  *****************************************************************************/
 
 import AppKit
 
-@_silgen_name("OpenRCT2MacNativeViewMenuIsChecked")
-func OpenRCT2MacNativeViewMenuIsChecked(_ ddidx: Int32) -> Bool
+@_silgen_name("OpenRCT2ChromeViewToggleIsOn")
+func OpenRCT2ChromeViewToggleIsOn(_ code: Int32) -> Bool
 
-/// View-menu toggle indices that show a macOS checkmark when on (HIG).
+/// View toggles that show a macOS checkmark when on (HIG).
 enum MacViewMenuCheckmarks {
-    /// Matches TopToolbar setChecked list (not Transparency Options…).
-    static let toggleIndices: Set<Int32> = [
-        0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 18, 19,
+    static let toggles: Set<ChromeAction> = [
+        .viewUnderground, .viewTransparentWater, .viewHideBase, .viewHideVertical,
+        .viewSeeThroughRides, .viewHideVehicles, .viewHideVegetation, .viewSeeThroughScenery,
+        .viewHidePaths, .viewHideSupports, .viewGuests, .viewStaff,
+        .viewLandHeights, .viewTrackHeights, .viewPathHeights, .viewClipToggle, .viewPathIssues,
     ]
 
-    static func state(for ddidx: Int32) -> NSControl.StateValue {
-        guard toggleIndices.contains(ddidx) else { return .off }
-        return OpenRCT2MacNativeViewMenuIsChecked(ddidx) ? .on : .off
+    static func state(for command: ChromeCommand) -> NSControl.StateValue {
+        guard toggles.contains(command.action) else { return .off }
+        return OpenRCT2ChromeViewToggleIsOn(command.action.rawValue) ? .on : .off
     }
+}
 
-    /// Rebuild checkmarks when the toolbar View pop-up uses Int32 dropdown indices.
-    static func applyToolbarIndices(to menu: NSMenu) {
-        for item in menu.items {
-            guard let index = item.representedObject as? Int32 else { continue }
-            item.state = state(for: index)
-        }
+/// One row of a Mac chrome menu: a command with its title and optional menu
+/// bar key equivalent, or a separator.
+enum MacMenuEntry {
+    case command(String, ChromeCommand, key: String = "", flags: NSEvent.ModifierFlags = [.command])
+    case separator
+
+    static func item(
+        _ title: String, _ action: ChromeAction, extra: Int32 = 0, key: String = "",
+        flags: NSEvent.ModifierFlags = [.command]
+    ) -> MacMenuEntry {
+        .command(title, ChromeCommand(action, extra: extra), key: key, flags: flags)
     }
+}
+
+/// Menu contents shared by the toolbar pop-ups and the menu bar.
+enum MacChromeMenus {
+    static let file: [MacMenuEntry] = [
+        .item("New Game", .newGame, key: "n"),
+        .item("Load Game…", .loadGamePrompt, key: "o"),
+        .separator,
+        .item("Save Game", .saveGame, key: "s"),
+        .item("Save Game As…", .loadSave, key: "s", flags: [.command, .shift]),
+        .separator,
+        // Engine defaults: CTRL+S screenshot / CTRL+SHIFT+S giant (⌘S is Save).
+        .item("Screenshot", .screenshot, key: "s", flags: [.control]),
+        .item("Giant Screenshot", .giantScreenshot, key: "s", flags: [.control, .shift]),
+    ]
+
+    static let speed: [MacMenuEntry] = [
+        .item("Normal Speed", .gameSpeed, extra: 1),
+        .item("Quick Speed", .gameSpeed, extra: 2),
+        .item("Fast Speed", .gameSpeed, extra: 3),
+        .item("Turbo Speed", .gameSpeed, extra: 4),
+        .separator,
+        .item("Hyper Speed", .gameSpeed, extra: 8),
+    ]
+
+    static let viewToggles: [MacMenuEntry] = [
+        .item("Underground View", .viewUnderground, extra: ChromeAction.extraXor, key: "1"),
+        .item("Transparent Water", .viewTransparentWater, extra: ChromeAction.extraXor, key: "2"),
+        .item("Remove Base Land", .viewHideBase, extra: ChromeAction.extraXor),
+        .item("Remove Vertical Faces", .viewHideVertical, extra: ChromeAction.extraXor),
+        .separator,
+        .item("See-through Rides", .viewSeeThroughRides, extra: ChromeAction.extraXor, key: "3"),
+        .item("See-through Vehicles", .viewHideVehicles, extra: ChromeAction.extraXor),
+        .item("See-through Vegetation", .viewHideVegetation, extra: ChromeAction.extraXor),
+        .item("See-through Scenery", .viewSeeThroughScenery, extra: ChromeAction.extraXor, key: "4"),
+        .item("See-through Paths", .viewHidePaths, extra: ChromeAction.extraXor),
+        .item("See-through Supports", .viewHideSupports, extra: ChromeAction.extraXor, key: "5"),
+        // Engine flags hide guests/staff; the toolbar labels them "See-through".
+        .item("See-through Guests", .viewGuests, extra: ChromeAction.extraXor, key: "6"),
+        .item("See-through Staff", .viewStaff, extra: ChromeAction.extraXor),
+        .separator,
+        .item("Height Marks on Land", .viewLandHeights, extra: ChromeAction.extraXor, key: "8"),
+        .item("Height Marks on Tracks", .viewTrackHeights, extra: ChromeAction.extraXor, key: "9"),
+        .item("Height Marks on Paths", .viewPathHeights, extra: ChromeAction.extraXor, key: "0"),
+        .separator,
+        .item("View Clipping…", .viewClipToggle),
+        .item("Highlight Path Issues", .viewPathIssues, extra: ChromeAction.extraXor),
+        .separator,
+        .item("Transparency Options…", .transparency, key: "t"),
+    ]
+
+    static let map: [MacMenuEntry] = [
+        .item("Show Map", .map),
+        .item("Extra Viewport", .extraViewport),
+    ]
+
+    static let cheats: [MacMenuEntry] = [
+        .item("Cheats…", .cheats, key: "c", flags: [.command, .option]),
+        .item("Tile Inspector…", .tileInspector),
+        .item("Object Selection…", .objectSelection),
+        .item("Inventions List…", .inventionList),
+        .item("Scenario Options…", .scenarioOptions),
+        .separator,
+        .item("Enable Sandbox Mode", .cheatSandboxMode),
+        .item("Disable Clearance Checks", .cheatDisableClearance),
+        .item("Disable Support Limits", .cheatDisableSupportLimits),
+    ]
+
+    static let debug: [MacMenuEntry] = [
+        .item("Console", .console),
+        .item("Debug Paint", .debugPaint),
+    ]
+
+    static let network: [MacMenuEntry] = [
+        .item("Multiplayer…", .network),
+        .item("Reconnect", .network, extra: 1),
+    ]
 }
 
 enum MacToolbarIconMode: String {
@@ -66,7 +151,7 @@ enum MacToolbarMenus {
     static func popUp(
         for widx: MacToolbarWIDX,
         relativeTo view: NSView?,
-        onSelect: @escaping (Int32) -> Void
+        onSelect: @escaping (ChromeCommand) -> Void
     ) {
         let menu = buildMenu(for: widx, onSelect: onSelect)
         if let view {
@@ -77,102 +162,58 @@ enum MacToolbarMenus {
         }
     }
 
-    private static func buildMenu(for widx: MacToolbarWIDX, onSelect: @escaping (Int32) -> Void) -> NSMenu {
+    private static func buildMenu(for widx: MacToolbarWIDX, onSelect: @escaping (ChromeCommand) -> Void) -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
+        MenuTarget.shared.handler = onSelect
 
-        func item(_ title: String, index: Int32, enabled: Bool = true, state: NSControl.StateValue = .off) {
-            let it = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-            it.isEnabled = enabled
-            it.state = state
-            it.representedObject = index
-            it.target = MenuTarget.shared
-            it.action = #selector(MenuTarget.selected(_:))
-            MenuTarget.shared.handler = onSelect
-            menu.addItem(it)
+        func add(_ entries: [MacMenuEntry]) {
+            for entry in entries {
+                switch entry {
+                case .separator:
+                    menu.addItem(.separator())
+                case let .command(title, command, _, _):
+                    // Pop-ups show no key equivalents; the menu bar owns them.
+                    let it = NSMenuItem(title: title, action: #selector(MenuTarget.selected(_:)), keyEquivalent: "")
+                    it.isEnabled = true
+                    it.state = MacViewMenuCheckmarks.state(for: command)
+                    it.representedObject = command
+                    it.target = MenuTarget.shared
+                    menu.addItem(it)
+                }
+            }
         }
-
-        func sep() { menu.addItem(.separator()) }
 
         switch widx {
         case .fileMenu:
-            // FileMenuDdidx — normal game
-            item("New Game", index: 0)
-            item("Load Game", index: 1)
-            sep()
-            item("Save Game", index: 3)
-            item("Save Game As…", index: 4)
-            sep()
-            item("Screenshot", index: 6)
-            item("Giant Screenshot", index: 7)
-            sep()
-            item("About OpenRCT2", index: 9)
-            item("File Bug on GitHub", index: 10)
-            item("Options…", index: 12)
+            add(MacChromeMenus.file)
+            add([
+                .separator,
+                .item("About OpenRCT2", .about),
+                .item("File Bug on GitHub", .fileBugReport),
+                .item("Options…", .options),
+            ])
             // Mac-only: inline (not nested submenu) so it always appears in
             // toolbar File popUp — nested submenus were missing under popUp.
-            sep()
+            menu.addItem(.separator())
             addToolbarIconsSection(to: menu)
-            sep()
-            item("Quit to Menu", index: 14)
-            item("Exit OpenRCT2", index: 15)
-
+            add([
+                .separator,
+                .item("Quit to Menu", .quitToMenu),
+                .item("Exit OpenRCT2", .exitGame),
+            ])
         case .fastForward:
-            item("Normal Speed", index: 0)
-            item("Quick Speed", index: 1)
-            item("Fast Speed", index: 2)
-            item("Turbo Speed", index: 3)
-            sep()
-            item("Hyper Speed", index: 5)
-
+            add(MacChromeMenus.speed)
         case .viewMenu:
-            // TopToolbarViewMenuDdidx — rebuild checkmarks from live viewport on open.
-            item("Underground View", index: 0, state: MacViewMenuCheckmarks.state(for: 0))
-            item("Transparent Water", index: 1, state: MacViewMenuCheckmarks.state(for: 1))
-            item("Remove Base Land", index: 2, state: MacViewMenuCheckmarks.state(for: 2))
-            item("Remove Vertical Faces", index: 3, state: MacViewMenuCheckmarks.state(for: 3))
-            sep()
-            item("See-through Rides", index: 5, state: MacViewMenuCheckmarks.state(for: 5))
-            item("See-through Vehicles", index: 6, state: MacViewMenuCheckmarks.state(for: 6))
-            item("See-through Vegetation", index: 7, state: MacViewMenuCheckmarks.state(for: 7))
-            item("See-through Scenery", index: 8, state: MacViewMenuCheckmarks.state(for: 8))
-            item("See-through Paths", index: 9, state: MacViewMenuCheckmarks.state(for: 9))
-            item("See-through Supports", index: 10, state: MacViewMenuCheckmarks.state(for: 10))
-            item("See-through Guests", index: 11, state: MacViewMenuCheckmarks.state(for: 11))
-            item("See-through Staff", index: 12, state: MacViewMenuCheckmarks.state(for: 12))
-            sep()
-            item("Height Marks on Land", index: 14, state: MacViewMenuCheckmarks.state(for: 14))
-            item("Height Marks on Tracks", index: 15, state: MacViewMenuCheckmarks.state(for: 15))
-            item("Height Marks on Paths", index: 16, state: MacViewMenuCheckmarks.state(for: 16))
-            sep()
-            item("View Clipping…", index: 18, state: MacViewMenuCheckmarks.state(for: 18))
-            item("Highlight Path Issues", index: 19, state: MacViewMenuCheckmarks.state(for: 19))
-            sep()
-            item("Transparency Options…", index: 21)
-
+            add(MacChromeMenus.viewToggles)
         case .map:
-            item("Show Map", index: 0)
-            item("Extra Viewport", index: 1)
-
+            add(MacChromeMenus.map)
         case .cheats:
-            item("Cheats…", index: 0)
-            item("Tile Inspector…", index: 1)
-            item("Object Selection…", index: 2)
-            item("Inventions List…", index: 3)
-            item("Scenario Options…", index: 4)
-            sep()
-            item("Enable Sandbox Mode", index: 6)
-            item("Disable Clearance Checks", index: 7)
-            item("Disable Support Limits", index: 8)
-
+            add(MacChromeMenus.cheats)
         case .debug:
-            item("Console", index: 0)
-            item("Debug Paint", index: 1)
-
+            add(MacChromeMenus.debug)
         case .network:
-            item("Multiplayer…", index: 0)
-            item("Reconnect", index: 1)
-
+            add(MacChromeMenus.network)
         default:
             break
         }
@@ -217,12 +258,12 @@ enum MacToolbarMenus {
 @MainActor
 final class MenuTarget: NSObject {
     static let shared = MenuTarget()
-    var handler: ((Int32) -> Void)?
+    var handler: ((ChromeCommand) -> Void)?
     var onIconModeChanged: (() -> Void)?
 
     @objc func selected(_ sender: NSMenuItem) {
-        guard let index = sender.representedObject as? Int32 else { return }
-        handler?(index)
+        guard let command = sender.representedObject as? ChromeCommand else { return }
+        handler?(command)
     }
 
     @objc func setSFIcons(_ sender: NSMenuItem) {

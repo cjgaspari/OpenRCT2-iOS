@@ -20,7 +20,7 @@ Verification for every step:
 | Step | Track | Branch | Status | Merge commit | Verification | Needs CJ |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1. Shared action core (C++), iOS on it | A | `touch/chrome-core` | merged | see git log (`Merge touch/chrome-core`) | headless checksum unchanged; iOS sim build; sim verify iphone+ipad | none (no visible change) |
-| 2. Mac on the router, drop WIDX/DDIDX replay | A | `touch/mac-router` | in progress | | | |
+| 2. Mac on the router, drop WIDX/DDIDX replay | A | `touch/mac-router` | merged | `Merge touch/mac-router` | headless; Mac + iOS sim builds; Mac Glass launch (chrome attached) | click through every Mac toolbar pop-up and menu bar item | | | |
 | 3. ChromeKit models, menu catalog, glass tokens, bridge set | B | `touch/chromekit` | merged (bridge rename left to step 2) | `Merge touch/chromekit` | headless; iOS sim build; sim verify iphone+ipad; Mac Glass launch (chrome attached) | glass look on iPhone/iPad/Mac |
 | 4. Shared scenario picker + load/save views | B | `touch/chromekit` | merged | `Merge touch/chromekit` | as step 3 | picker + load/save sheets on Duo (portrait/landscape), iPad, Mac panels |
 | 5. iPhone ParkChromeRootView + ChromeRegion layout | C | `touch/iphone-chrome-region` | in progress (agent) | | | |
@@ -28,6 +28,26 @@ Verification for every step:
 | 7. Duo inner display via hinge | - | `touch/duo-inner-display` | not started | | | |
 
 ## Notes
+
+### Step 2 (Track A) — Mac on the shared router
+
+The Mac toolbar, toolbar pop-ups, menu bar, title buttons and news toast now
+send shared `ChromeCommand`s (`ChromeAction` + extra). `MacChromeOnAction` is a
+thin call to `RouteChromeAction` (`cancelToolBeforeSave`); the TopToolbar
+WIDX/DDIDX enums, `HandleFileMenu`/`HandleViewMenu`/`HandleCheatsMenu` and the
+10001-10022 codes are gone. `MacChromeMenus` (MacToolbarMenus.swift) holds the
+File/Speed/View/Map/Cheats/Debug/Network rows once for both the pop-ups and the
+menu bar. Checkmarks come from `ChromeViewToggleIsOn` via the C bridge
+`OpenRCT2ChromeViewToggleIsOn`. The Mac HUD status reads
+`Chrome::ReadParkState()`. `ChromeMenuItem.macLegacy` is deleted.
+`MacToolbarWIDX` stays only as the toolbar button id (icon names, visibility
+defaults), with `command` for plain clicks.
+
+Bridge set: the platform session bridges (`OpenRCT2TouchChrome*`,
+`OpenRCT2MacChrome*`) keep their names because their attach/host signatures
+differ; the shared query bridge is `OpenRCT2ChromeViewToggleIsOn`. Folding
+the status/state setters into one `OpenRCT2Chrome*` set is left for step 6,
+when both toolbars share SwiftUI clusters.
 
 ### Step 1 (Track A) — shared C++ chrome core
 

@@ -249,6 +249,60 @@ namespace OpenRCT2::Ui::Chrome
         }
     }
 
+    bool ChromeViewToggleIsOn(ChromeAction action)
+    {
+        if (action == ChromeAction::viewTransparentWater)
+        {
+            return Config::Get().general.transparentWater;
+        }
+
+        auto* w = WindowGetMain();
+        if (w == nullptr || w->viewport == nullptr)
+        {
+            return false;
+        }
+        const auto& flags = w->viewport->flags;
+        switch (action)
+        {
+            case ChromeAction::viewUnderground:
+                return flags.has(ViewportFlag::undergroundInside);
+            case ChromeAction::viewSeeThroughRides:
+                return flags.has(ViewportFlag::hideRides);
+            case ChromeAction::viewSeeThroughScenery:
+                return flags.has(ViewportFlag::hideScenery);
+            case ChromeAction::viewGuests:
+                return flags.has(ViewportFlag::hideGuests);
+            case ChromeAction::viewStaff:
+                return flags.has(ViewportFlag::hideStaff);
+            case ChromeAction::viewPathIssues:
+                return flags.has(ViewportFlag::highlightPathIssues);
+            case ChromeAction::viewHeightMarks:
+                return flags.hasAny(ViewportFlag::landHeights, ViewportFlag::trackHeights, ViewportFlag::pathHeights);
+            case ChromeAction::viewHideBase:
+                return flags.has(ViewportFlag::hideBase);
+            case ChromeAction::viewHideVertical:
+                return flags.has(ViewportFlag::hideVertical);
+            case ChromeAction::viewHideVehicles:
+                return flags.has(ViewportFlag::hideVehicles);
+            case ChromeAction::viewHideVegetation:
+                return flags.has(ViewportFlag::hideVegetation);
+            case ChromeAction::viewHidePaths:
+                return flags.has(ViewportFlag::hidePaths);
+            case ChromeAction::viewHideSupports:
+                return flags.has(ViewportFlag::hideSupports);
+            case ChromeAction::viewLandHeights:
+                return flags.has(ViewportFlag::landHeights);
+            case ChromeAction::viewTrackHeights:
+                return flags.has(ViewportFlag::trackHeights);
+            case ChromeAction::viewPathHeights:
+                return flags.has(ViewportFlag::pathHeights);
+            case ChromeAction::viewClipToggle:
+                return flags.has(ViewportFlag::clipView);
+            default:
+                return false;
+        }
+    }
+
     bool RouteChromeAction(ChromeAction action, int32_t extra, const ChromeRouterOptions& options)
     {
         using namespace OpenRCT2::Ui::Windows;
@@ -330,7 +384,6 @@ namespace OpenRCT2::Ui::Chrome
                 router.Open(WindowClass::tileInspector);
                 break;
             case ChromeAction::keyboardShortcuts:
-                // WindowManager::Create offers the Mac native panel first.
                 router.Open(WindowClass::keyboardShortcutList);
                 break;
 

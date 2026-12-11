@@ -11,15 +11,27 @@
 import AppKit
 import SwiftUI
 
-enum MacChromeTitleAction: Int32 {
-    case newGame = 10010
-    case loadGame = 10011
-    case options = 10012
-    case quit = 10013
-    case network = 10014
-    case about = 10016
-    /// Tools dropdown — `extra` is classic TitleMenu tools index.
-    case tools = 10015
+enum MacChromeTitleAction {
+    case newGame
+    case loadGame
+    case options
+    case quit
+    case network
+    case about
+    /// Tools dropdown — `extra` is the classic TitleMenu tools index.
+    case tools
+
+    var command: ChromeCommand {
+        switch self {
+        case .newGame: return ChromeCommand(.newGame)
+        case .loadGame: return ChromeCommand(.loadGamePrompt)
+        case .options: return ChromeCommand(.options)
+        case .quit: return ChromeCommand(.exitGame)
+        case .network: return ChromeCommand(.serverList)
+        case .about: return ChromeCommand(.about)
+        case .tools: return ChromeCommand(.titleTools)
+        }
+    }
 }
 
 /// Full-window classic title chrome (not a single capsule).

@@ -39,4 +39,8 @@ namespace OpenRCT2::Ui::Chrome
 
     // True for scenario*/loadSave* codes that only a platform modal handles.
     bool IsChromeModalAction(ChromeAction action);
+
+    // Whether a view toggle action is currently on (for menu checkmarks).
+    // False for actions that are not sticky toggles.
+    bool ChromeViewToggleIsOn(ChromeAction action);
 } // namespace OpenRCT2::Ui::Chrome
