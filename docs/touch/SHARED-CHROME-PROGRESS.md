@@ -299,3 +299,113 @@ simplified layout. Branch `touch/duo-desktop-chrome`, merged here.
   launch, iOS Simulator build; iPhone Duo Simulator showed the simplified
   chrome closed and the desktop chrome open. Installed on CJ's iPhone Duo
   for the device check.
+
+## Native panels on iOS (`touch/shared-panels`)
+
+CJ: "all native mac panels come to ios too, all using ideally shared reused
+views", entered "from the named menu item in compact layout". Branch
+`touch/shared-panels` from `research/shared-chrome` (2383d9d5b2).
+
+What moved:
+
+- C++: every platform-neutral panel body left `macos/platform/MacNativeUI.mm`
+  for `shared/chrome-core/ChromePanels.{h,cpp}` (compiled for both through
+  `cmake/touch/UiSources.cmake`): config bools, cheats, themes, campaign
+  targets, recent news, custom currency, debug paint, transparency, view
+  clipping, asset packs, shortcut list, changelog text, version string, all
+  as `OpenRCT2Chrome*` C bridges. MacNativeUI.mm keeps only Mac glue (title
+  browsers, UI Lab and Style Lab, desktop-chrome gates).
+- Swift: the panel views moved to ChromeKit, one implementation each:
+  `ChromeSettingsPanels.swift` (Options, Cheats, Themes, Custom Currency,
+  Debug Paint, Transparency, View Clipping, Asset Packs, Shortcut Keys),
+  `ChromeInfoPanels.swift` (Recent Messages, About, Changelog, Object Load
+  Error, New Campaign, progress card, and `ChromePanelContent`, the kind →
+  view switch), `ChromePanelStyle.swift` (`#if os(macOS)` styling only:
+  dense Form with small controls and segmented tabs on the Mac, inset-grouped
+  List with one section per tab, 44 pt rows and Dynamic Type on iOS) and
+  `ChromePanelBridges.swift` (kinds, requests, presenter, `@_silgen_name`
+  bridges, `@_cdecl` entry points). Deleted Mac copies:
+  `MacOptionsCheats.swift`, `MacRecentNews.swift`, `MacAboutPanel.swift`;
+  `MacDensePanels.swift` became `MacPanelPresenter.swift`.
+
+The presenter: C++ calls `OpenRCT2ChromePanelShow(kind, arg, text, detail)`;
+ChromeKit forwards to `ChromePanels.presenter` (`ChromePanelPresenting`).
+
+- Mac: `MacPanelPresenter` (registered from `MacNativeChromeAttach`, before
+  the `OPENRCT2_MAC_GLASS=0` check) hosts each kind in the same
+  `MacDensePanelHost` / `MacGlassPanelHost` NSPanel with the old titles and
+  sizes, adds the Mac-only Options → Interface rows (glass size, news toast
+  edge, icon tint, toolbar buttons) and records shortcut chords. UI Lab
+  native/classic gating is unchanged (the C++ checks the same surface ids
+  through `OpenRCT2MacUINativeEnabled`). `MacConfigKey` and
+  `OpenRCT2MacNativeConfig*` stay as thin aliases for the glass HUD.
+- iOS: `ParkChromePanelCenter` (`ios/platform/chrome/ParkChromePanels.swift`),
+  owned by `ParkChromeSession`. `ParkChromeRootView` gained one inert anchor
+  (`ParkChromePanelAnchor`: medium/large page sheet with inline title and
+  Close, as the Build list sheet) and a bottom overlay for the progress /
+  network status card (glass, no hit testing). The container stays visible
+  while a panel, prompt or card is up, so panels also work on the title
+  screen.
+
+Entry points: `NativeWindowHooks.cpp` now routes on macOS and iOS
+(`OPENRCT2_NATIVE_PANELS`); `MobileChromePolicy::ShouldSkipWindowCreate`
+asks it on iOS too. So the existing named items open the shared panels:
+compact layout status menu → Messages; pause menu → More → Options, Cheats,
+About; View sheet → Windows → View clipping, Transparency; the Mac-interface
+toolbar on iOS (desktop mode) → File → About / Options, View → View
+Clipping / Transparency Options, Cheats → Cheats, Debug → Debug Paint (when
+debugging tools are on), news button; and engine-triggered windows and
+prompts. `WindowClass::about` is now routed too (Mac: gated by the UI Lab
+"about" surface). No menu items were added.
+
+Async prompts: `Chrome::PromptConfirm` / `PromptText` give each prompt an
+id and a callback; the platform answers through `OpenRCT2ChromePromptResolve`.
+The Mac answers inside `NSAlert runModal`, and the C++ drains the answer
+before returning, so the Mac flow is as synchronous as before. iOS shows a
+SwiftUI alert (over the panel sheet when one is open; a text field for text
+input) and answers later. Answers always run from `DrainPanelPrompts()`,
+called from the platform chrome tick (`NativeChromeTick` /
+`MacNativeChromeTick`) on the game loop. The iOS SDL game loop runs on the
+main thread (SDL's UIKit bootstrap calls `SDL_main` there; the chrome tick
+and the SwiftUI callbacks share it), so panel setters called from SwiftUI
+run on the right thread, exactly as on the Mac; prompt answers are still
+deferred to the tick so they never run inside a SwiftUI callback. Prompts
+copy what they need (peep id, ride id, track path, window class + number for
+`WindowBase*` text input) and look it up again when the answer arrives. The
+save, fire-staff and demolish/refurbish prompts pause single-player games
+until answered, as the classic windows do. The save prompt's Save path now
+continues the load/quit after a successful save (classic
+`WindowSavePromptCallback`); the old Mac path dropped it.
+
+Progress / network status: main thread only (worker-thread opens keep the
+classic window, as before). iOS shows the shared `ChromeProgressPanel` in a
+non-blocking glass card at the bottom centre.
+
+Skipped (with reasons):
+
+- Change-shortcut chord recording (`MacChangeShortcutAlert`): records a
+  hardware key chord with an AppKit event monitor; no touch equivalent. iOS
+  shows the shortcut list with Remove and Reset All, without Change….
+- Glass Style Lab (`MacGlassStyleLab.swift`): tunes NSGlassEffectView knobs
+  of Mac NSPanels and plates only.
+- UI Lab (`MacUILab.swift`): toggles Mac native vs classic surfaces and Mac
+  HUD prefs; iOS has no classic-surface switch for these panels.
+- The error toast stays Mac-only (not a panel).
+
+No compact-layout entry point (not invented): Themes, Custom Currency, Asset
+Packs and Shortcut Keys open only from the classic Options window, which the
+native Options replaces; Changelog / Contributors open from the classic About
+window (the native About has no such buttons) and New Version from the title
+menu when an update exists. New Campaign opens from the engine Marketing tab
+and Object Load Error when a park loads with missing objects.
+
+Note for CJ: native Options has only the toggles the Mac panel had; the
+classic Options settings it lacks (language, currency, UI scale, autosave,
+...) are no longer reachable on iOS, the same as on the Mac with UI Lab
+Options set to native.
+
+Verification (worktree): `./scripts/build-macos.sh` passed;
+`./scripts/build-ios.sh device` passed (unsigned bundle, using the main
+checkout's prebuilt `vendor/` deps); headless 1000 ticks, checksum
+25232284e49cf2cb000000000000000000000000. Not run on a device or in the
+Simulator, and the Mac Glass app was not launched.
