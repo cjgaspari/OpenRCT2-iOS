@@ -139,6 +139,14 @@ namespace OpenRCT2::Ui
                 return;
             }
 
+            // CJ: no system status bar (time, Wi-Fi, battery) over the game.
+            // SDL's UIKit view controller hides it for borderless windows.
+            if (window != nullptr && (SDL_GetWindowFlags(window) & SDL_WINDOW_BORDERLESS) == 0)
+            {
+                SDL_SetWindowBordered(window, SDL_FALSE);
+                [host.rootViewController setNeedsStatusBarAppearanceUpdate];
+            }
+
             [_nativeChromeInstance attachToView:parent];
             _chromeHasLastState = false;
         }

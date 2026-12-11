@@ -181,11 +181,16 @@ func OpenRCT2ChromePanelShow(
     _ detail: UnsafePointer<CChar>?
 ) -> Bool {
     guard Thread.isMainThread, let panelKind = ChromePanelKind(rawValue: kind) else {
+        fputs("[OpenRCT2Chrome] panel \(kind) refused: off main thread or unknown kind\n", stderr)
         return false
     }
     let request = ChromePanelRequest(kind: panelKind, arg: arg, text: chromeString(text), detail: chromeString(detail))
     return MainActor.assumeIsolated {
-        ChromePanels.presenter?.present(request) ?? false
+        guard let presenter = ChromePanels.presenter else {
+            fputs("[OpenRCT2Chrome] panel \(kind) refused: no presenter registered\n", stderr)
+            return false
+        }
+        return presenter.present(request)
     }
 }
 

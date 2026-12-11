@@ -575,7 +575,11 @@ namespace OpenRCT2::Ui::Chrome
         }
         const std::string textCopy(text);
         const std::string detailCopy(detail);
-        return OpenRCT2ChromePanelShow(static_cast<int32_t>(kind), arg, textCopy.c_str(), detailCopy.c_str());
+        const bool shown = OpenRCT2ChromePanelShow(static_cast<int32_t>(kind), arg, textCopy.c_str(), detailCopy.c_str());
+        std::fprintf(
+            stderr, "[OpenRCT2Chrome] native panel %s kind=%d mainThread=%d shown=%d\n",
+            surfaceId != nullptr ? surfaceId : "-", static_cast<int>(kind), IsMainThread() ? 1 : 0, shown ? 1 : 0);
+        return shown;
     }
 
     bool PresentPanelForWindowClass(WindowClass cls)

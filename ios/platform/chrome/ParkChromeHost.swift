@@ -59,7 +59,6 @@ final class ParkChromeSession: NSObject {
                 self?.applyVisibility()
                 self?.bringToFront()
             }
-            ChromePanels.presenter = panelCenter
         }
     }
 
@@ -96,6 +95,11 @@ final class ParkChromeSession: NSObject {
 
         self.host = host
         self.container = container
+        // Register here, not in init: attach() starts with detach(), which
+        // unregisters this session's presenter.
+        MainActor.assumeIsolated {
+            ChromePanels.presenter = panelCenter
+        }
         container.setNeedsLayout()
         applyVisibility()
         bringToFront()

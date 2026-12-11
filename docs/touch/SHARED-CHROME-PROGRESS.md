@@ -501,3 +501,22 @@ Drawing engine is hidden where only one engine is built (iOS has OpenGL
 disabled), and "use native load/save window" where the UI context has no file
 picker, as classic does. Not mapped: the Emscripten export/import buttons
 (web build only).
+
+### Fix: native panels never opened on iOS; status bar hidden (CJ, 2026-12-11)
+
+Branch `touch/ios-panels-fix`. CJ saw the classic in-game Options window on
+the Duo. Root cause, from the device console: every request logged
+`panel N refused: no presenter registered`. `ParkChromeSession` registered
+its panel presenter in `init`, but `attach(to:)` begins with `detach()`,
+which unregisters that presenter, so `OpenRCT2ChromePanelShow` always
+returned false and the engine fell back to the classic window. The
+presenter is now registered in `attach(to:)` after the detach. Proof on
+CJ's iPhone Duo: `native panel options kind=1 mainThread=1 shown=1`, and a
+screenshot of the inner display showed the native Options sheet over the
+park with no classic window.
+
+- `PresentPanel` logs one stderr line per presentation (surface, kind,
+  main thread, shown); the Swift bridge logs why a panel is refused.
+- The iOS system status bar (time, Wi-Fi, battery) is hidden: on chrome
+  attach the SDL window is made borderless, which SDL's UIKit view
+  controller maps to `prefersStatusBarHidden`.
