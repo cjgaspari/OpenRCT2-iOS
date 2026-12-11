@@ -16,12 +16,12 @@ Port **OpenRCT2** to run **natively on iPhone and iPad** with finger and hardwar
 ## Golden rules (NON-NEGOTIABLE)
 
 1. **Assets are sacred.** Never commit, push, or put the `ref/` folder or any RollerCoaster Tycoon game data into git, an IPA, an xcarchive, TestFlight, or another distributable artifact. `ref/` is git-ignored; it is the user's own copy. A local `.app` under `build/` may include that ignored payload for personal Simulator or locally signed development-device installs. If a change would put game assets into a tracked file, a commit, or a distributable archive → **STOP, that is a hard error.**
-2. **Branch discipline.** Do all work on the **`ipad`** branch (or short-lived phase branches merged into it). **Never commit to `develop`** — it is the read-only mirror of upstream. **Never push to `upstream` / `OpenRCT2/OpenRCT2`. Never open a pull request against upstream.** This is a standalone fork.
+2. **Branch discipline.** Do iPhone/iPad work on **`research/iphone`** and Mac work on **`research/mac-liquid-glass`**, via short-lived `touch/*`, `refactor/*`, or `sync/*` branches merged into them. **Never commit to `develop`** — it is the read-only mirror of upstream. **Never push to `upstream` / `OpenRCT2/OpenRCT2`. Never open a pull request against upstream.** This is a standalone fork.
 3. **Preserve provenance.** Keep every upstream `licence.txt`, per-file copyright header, and `contributors.md` intact. Never strip or rewrite them. Never rewrite `develop` history; no force-pushes to shared branches. Keep the "forked from" link.
-4. **Commit hygiene.** Small, reversible commits, each with a green build. Prefix port commits `[touch] …` (e.g. `[touch] Phase 3: add UiContext.iOS.mm`). State what changed. **Never leave `ipad` red.**
+4. **Commit hygiene.** Small, reversible commits, each with a green build. Prefix port commits `[touch] …` (e.g. `[touch] Phase 3: add UiContext.iOS.mm`). State what changed. **Never leave a `research/*` branch red.**
 5. **macOS-headless-first.** Prove every change you can in the fast macOS inner loop before touching iOS. iOS is the outer loop.
 6. **Attribution.** `README-touch.md` credits OpenRCT2 and states this is an unofficial, unaffiliated community port. Keep it that way.
-7. **Sync deliberately.** To take upstream changes: update `develop` from `upstream`, then rebase/merge `ipad` onto a chosen pinned commit — never blind-merge a moving target mid-phase.
+7. **Sync deliberately.** Follow [`docs/touch/UPSTREAM-SYNC.md`](touch/UPSTREAM-SYNC.md): tag `<branch>-openrct2-<version>` first, fast-forward `develop`, merge `develop` into `research/iphone`, then `research/iphone` into `research/mac-liquid-glass`. Merge, never rebase; keep fork logic in fork-owned files.
 8. **Stop and ask at the human gates** (below).
 
 ## Human gates — STOP and ask the human

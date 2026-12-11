@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <openrct2-ui/UiContext.h>
 #include <openrct2-ui/input/ShortcutManager.h>
+#include <openrct2-ui/interface/NativeWindowHooks.h>
 #include <openrct2-ui/interface/Widget.h>
 #include <openrct2-ui/interface/Window.h>
 #include <openrct2/SpriteIds.h>
@@ -23,13 +24,6 @@
 #include <openrct2/localisation/Formatter.h>
 #include <openrct2/localisation/StringIds.h>
 #include <openrct2/ui/WindowManager.h>
-
-#if defined(__APPLE__) && defined(__MACH__)
-    #include <TargetConditionals.h>
-#endif
-#if defined(__APPLE__) && defined(__MACH__) && TARGET_OS_OSX
-    #include "MacNativeUI.h"
-#endif
 
 using namespace OpenRCT2::Drawing;
 
@@ -565,10 +559,6 @@ namespace OpenRCT2::Ui::Windows
 
     WindowBase* ShortcutKeysOpen()
     {
-#if defined(__APPLE__) && defined(__MACH__) && TARGET_OS_OSX
-        if (OpenRCT2MacNativeShortcutKeysPresent())
-            return nullptr;
-#endif
         auto* windowMgr = GetWindowManager();
         auto w = windowMgr->BringToFrontByClass(WindowClass::keyboardShortcutList);
         if (w == nullptr)
@@ -632,21 +622,11 @@ namespace OpenRCT2::Ui::Windows
 
     WindowBase* ResetShortcutKeysPromptOpen()
     {
-#if defined(__APPLE__) && defined(__MACH__) && TARGET_OS_OSX
-        {
-            const int32_t choice = OpenRCT2MacNativeAlertConfirm(
-                "Reset Shortcuts", "Reset all shortcuts on the active tab to defaults?", "Reset", "Cancel", nullptr);
-            if (choice == 0)
-            {
-                auto* windowMgr = GetWindowManager();
-                if (auto* w = windowMgr->FindByClass(WindowClass::keyboardShortcutList); w != nullptr)
-                {
+        if (NativeResetShortcutsPrompt([] {
+                if (auto* w = GetWindowManager()->FindByClass(WindowClass::keyboardShortcutList); w != nullptr)
                     static_cast<ShortcutKeysWindow*>(w)->ResetAllOnActiveTab();
-                }
-            }
+            }))
             return nullptr;
-        }
-#endif
         auto* windowMgr = GetWindowManager();
         return windowMgr->FocusOrCreate<ResetShortcutKeysPrompt>(
             WindowClass::resetShortcutKeysPrompt, kWindowSizeReset, { WindowFlag::centreScreen, WindowFlag::transparent });

@@ -10,6 +10,7 @@
 #include "../interface/Theme.h"
 
 #include <openrct2-ui/interface/Objective.h>
+#include <openrct2-ui/interface/MobileChromePolicy.h>
 #include <openrct2-ui/interface/Widget.h>
 #include <openrct2-ui/interface/Window.h>
 #include <openrct2-ui/windows/Windows.h>
@@ -43,15 +44,6 @@
 #include <openrct2/scenario/ScenarioSources.h>
 #include <openrct2/ui/WindowManager.h>
 #include <vector>
-
-#if defined(__APPLE__) && defined(__MACH__)
-    #include <TargetConditionals.h>
-    #if TARGET_OS_IOS
-        #include "NativeScenarioPicker.iOS.h"
-    #elif TARGET_OS_OSX
-        #include "MacNativeUI.h"
-    #endif
-#endif
 
 using namespace OpenRCT2::Drawing;
 
@@ -883,12 +875,8 @@ namespace OpenRCT2::Ui::Windows
 
     WindowBase* ScenarioselectOpen(std::function<void(std::string_view)> callback)
     {
-#if defined(__APPLE__) && defined(__MACH__) && TARGET_OS_IOS
-        return OpenRCT2::Ui::NativeScenarioPickerOpen(std::move(callback));
-#elif defined(__APPLE__) && defined(__MACH__) && TARGET_OS_OSX
-        if (OpenRCT2::Ui::MacNativeScenarioSelectOpen(callback))
+        if (OpenNativeScenarioSelect(callback))
             return nullptr;
-#endif
         auto* windowMgr = GetWindowManager();
         auto* window = static_cast<ScenarioSelectWindow*>(windowMgr->BringToFrontByClass(WindowClass::scenarioSelect));
         if (window != nullptr)

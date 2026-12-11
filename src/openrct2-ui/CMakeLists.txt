@@ -46,158 +46,71 @@ file(GLOB_RECURSE OPENRCT2_UI_HEADERS
 
 if (APPLE)
     file(GLOB_RECURSE OPENRCT2_UI_MM_SOURCES "${CMAKE_CURRENT_LIST_DIR}/*.mm")
-    if (OPENRCT2_IOS)
-        list(APPEND OPENRCT2_UI_MM_SOURCES
-            "${ROOT_DIR}/ios/platform/UiContext.iOS.mm"
-            "${ROOT_DIR}/ios/platform/IOSUIKitWindow.iOS.mm"
-            "${ROOT_DIR}/ios/platform/NativeChrome.iOS.mm"
-            "${ROOT_DIR}/ios/platform/NativeChromeOverlay.iOS.mm"
-            "${ROOT_DIR}/ios/platform/NativeChromeModals.iOS.mm"
-            "${ROOT_DIR}/ios/platform/NativeChromeParkState.iOS.mm"
-            "${ROOT_DIR}/ios/platform/NativeChromeActionRouting.iOS.mm"
-            "${ROOT_DIR}/ios/platform/NativeScenarioPicker.iOS.mm"
-            "${ROOT_DIR}/ios/platform/NativeLoadSave.iOS.mm")
-        set(OPENRCT2_UI_SWIFT_SOURCES
-            "${ROOT_DIR}/ios/platform/chrome/ParkChromeActions.swift"
-            "${ROOT_DIR}/ios/platform/chrome/ParkMenuCatalog.swift"
-            "${ROOT_DIR}/ios/platform/chrome/ParkChromeModel.swift"
-            "${ROOT_DIR}/ios/platform/chrome/ScenarioPickerModel.swift"
-            "${ROOT_DIR}/ios/platform/chrome/LoadSaveModel.swift"
-            "${ROOT_DIR}/ios/platform/chrome/GlassChrome.swift"
-            "${ROOT_DIR}/ios/platform/chrome/ParkChromeRootView.swift"
-            "${ROOT_DIR}/ios/platform/chrome/ScenarioPickerView.swift"
-            "${ROOT_DIR}/ios/platform/chrome/LoadSaveView.swift"
-            "${ROOT_DIR}/ios/platform/chrome/RCT2ImportView.swift"
-            "${ROOT_DIR}/ios/platform/chrome/ParkChromeViews.swift"
-            "${ROOT_DIR}/ios/platform/chrome/ParkChromeLayout.swift"
-            "${ROOT_DIR}/ios/platform/chrome/ParkChromeHost.swift"
-            "${ROOT_DIR}/ios/platform/chrome/ParkChromeBridges.swift")
-    elseif (OPENRCT2_MACOS)
-        # Mac Liquid Glass chrome — native AppKit/SwiftUI host (not Catalyst, not iOS Touch reuse).
-        list(APPEND OPENRCT2_UI_MM_SOURCES
-            "${ROOT_DIR}/macos/platform/MacCocoaWindow.mm"
-            "${ROOT_DIR}/macos/platform/MacNativeChrome.mm"
-            "${ROOT_DIR}/macos/platform/MacNativeUI.mm")
-        set(OPENRCT2_UI_SWIFT_SOURCES
-            "${ROOT_DIR}/macos/platform/chrome/MacGlassChrome.swift"
-            "${ROOT_DIR}/macos/platform/chrome/MacGlassToast.swift"
-            "${ROOT_DIR}/macos/platform/chrome/MacToolbarMenus.swift"
-            "${ROOT_DIR}/macos/platform/chrome/MacMenuBar.swift"
-            "${ROOT_DIR}/macos/platform/chrome/MacAboutPanel.swift"
-            "${ROOT_DIR}/macos/platform/chrome/MacNativeAlerts.swift"
-            "${ROOT_DIR}/macos/platform/chrome/MacDensePanels.swift"
-            "${ROOT_DIR}/macos/platform/chrome/MacGlassPanelStyle.swift"
-            "${ROOT_DIR}/macos/platform/chrome/MacGlassStyleLab.swift"
-            "${ROOT_DIR}/macos/platform/chrome/MacUILab.swift"
-            "${ROOT_DIR}/macos/platform/chrome/MacTitleChrome.swift"
-            "${ROOT_DIR}/macos/platform/chrome/MacOptionsCheats.swift"
-            "${ROOT_DIR}/macos/platform/chrome/MacRecentNews.swift"
-            "${ROOT_DIR}/macos/platform/chrome/MacTitleBrowsers.swift"
-            "${ROOT_DIR}/macos/platform/chrome/MacParkChromeHost.swift"
-            "${ROOT_DIR}/macos/platform/chrome/MacParkChromeBridges.swift")
-    endif ()
+    include("${ROOT_DIR}/cmake/touch/UiSources.cmake")
     set_source_files_properties(${OPENRCT2_UI_MM_SOURCES} PROPERTIES COMPILE_FLAGS "-x objective-c++ -fmodules -fno-objc-arc")
 endif ()
 
 # Outputs
-# Desktop builds own their process. On iOS, SDL's UIKit bootstrap owns the
-# process and calls SDL_main, so expose the same UI sources as a static library
-# that the app target can link.
 if (OPENRCT2_IOS)
-    set(OPENRCT2_UI_TARGET openrct2-ui)
-    add_library(${OPENRCT2_UI_TARGET} STATIC ${OPENRCT2_UI_SOURCES} ${OPENRCT2_UI_MM_SOURCES} ${OPENRCT2_UI_SWIFT_SOURCES})
-    add_library(OpenRCT2::openrct2-ui ALIAS ${OPENRCT2_UI_TARGET})
-    set_target_properties(${OPENRCT2_UI_TARGET} PROPERTIES
-        Swift_MODULE_NAME OpenRCT2TouchChrome)
-    # Chrome Swift lives in this static library. Without -parse-as-library,
-    # swiftc emits a stub `main` that returns 0; linking it replaces SDL2main
-    # and the process exits after +load, before UIKit/SDL start.
-    set_source_files_properties(${OPENRCT2_UI_SWIFT_SOURCES} PROPERTIES
-        COMPILE_OPTIONS "-parse-as-library")
-    target_include_directories(${OPENRCT2_UI_TARGET} PRIVATE "${ROOT_DIR}/ios/platform")
-elseif (OPENRCT2_MACOS)
-    set(OPENRCT2_UI_TARGET openrct2)
-    add_executable(${OPENRCT2_UI_TARGET} ${OPENRCT2_UI_SOURCES} ${OPENRCT2_UI_MM_SOURCES} ${OPENRCT2_UI_SWIFT_SOURCES})
-    add_executable(OpenRCT2::openrct2 ALIAS ${OPENRCT2_UI_TARGET})
-    set_target_properties(${OPENRCT2_UI_TARGET} PROPERTIES
-        Swift_MODULE_NAME OpenRCT2MacChrome)
-    set_source_files_properties(${OPENRCT2_UI_SWIFT_SOURCES} PROPERTIES
-        COMPILE_OPTIONS "-parse-as-library")
-    target_include_directories(${OPENRCT2_UI_TARGET} PRIVATE "${ROOT_DIR}/macos/platform")
+add_library(openrct2 STATIC ${OPENRCT2_UI_SOURCES} ${OPENRCT2_UI_MM_SOURCES} ${OPENRCT2_UI_SWIFT_SOURCES})
+add_library(OpenRCT2::openrct2-ui ALIAS openrct2)
 else ()
-    set(OPENRCT2_UI_TARGET openrct2)
-    add_executable(${OPENRCT2_UI_TARGET} ${OPENRCT2_UI_SOURCES} ${OPENRCT2_UI_MM_SOURCES})
-    add_executable(OpenRCT2::openrct2 ALIAS ${OPENRCT2_UI_TARGET})
+add_executable(openrct2 ${OPENRCT2_UI_SOURCES} ${OPENRCT2_UI_MM_SOURCES} ${OPENRCT2_UI_SWIFT_SOURCES})
+add_executable(OpenRCT2::openrct2 ALIAS openrct2)
 endif ()
+include("${ROOT_DIR}/cmake/touch/UiTarget.cmake")
 
-SET_CHECK_CXX_FLAGS(${OPENRCT2_UI_TARGET})
-ipo_set_target_properties(${OPENRCT2_UI_TARGET})
+SET_CHECK_CXX_FLAGS(openrct2)
+ipo_set_target_properties(openrct2)
 
 # mingw builds cannot use the PkgConfig imported targets
 if (EMSCRIPTEN)
-    target_link_libraries(${OPENRCT2_UI_TARGET} "libopenrct2"
+    target_link_libraries(openrct2 "libopenrct2"
                                     ${ICU_DATA_LIBRARIES}
                                     ${ICU_DT_LIBRARY_RELEASE})
 elseif (OPENRCT2_IOS)
-    if (TARGET SDL2::SDL2-static)
-        set(OPENRCT2_SDL_TARGET SDL2::SDL2-static)
-    elseif (TARGET SDL2::SDL2)
-        set(OPENRCT2_SDL_TARGET SDL2::SDL2)
-    else ()
-        message(FATAL_ERROR "SDL2 did not provide a linkable CMake target")
-    endif ()
-    target_link_libraries(${OPENRCT2_UI_TARGET} "libopenrct2" ${OPENRCT2_SDL_TARGET})
-    target_link_libraries(${OPENRCT2_UI_TARGET}
-        "-framework SwiftUI"
-        "-framework Combine")
-elseif (OPENRCT2_MACOS)
-    target_link_libraries(${OPENRCT2_UI_TARGET} "libopenrct2"
-                                    PkgConfig::SDL2)
-    target_link_libraries(${OPENRCT2_UI_TARGET}
-        "-framework SwiftUI"
-        "-framework Combine"
-        "-framework AppKit")
+    # Linked in ios/cmake/UiTarget.cmake.
 elseif (NOT MSVC AND NOT WIN32)
-    target_link_libraries(${OPENRCT2_UI_TARGET} "libopenrct2"
+    target_link_libraries(openrct2 "libopenrct2"
                                     PkgConfig::SDL2)
 else ()
-    target_link_libraries(${OPENRCT2_UI_TARGET} "libopenrct2"
+    target_link_libraries(openrct2 "libopenrct2"
                                     ${SDL2_LDFLAGS})
 endif ()
-target_link_platform_libraries(${OPENRCT2_UI_TARGET})
+target_link_platform_libraries(openrct2)
 
 if (NOT DISABLE_FLAC)
     if (NOT MSVC AND NOT WIN32)
-        target_link_libraries(${OPENRCT2_UI_TARGET} PkgConfig::FLAC)
+        target_link_libraries(openrct2 PkgConfig::FLAC)
     else ()
-        target_link_libraries(${OPENRCT2_UI_TARGET} ${FLAC_LDFLAGS})
+        target_link_libraries(openrct2 ${FLAC_LDFLAGS})
     endif ()
 endif ()
 
 if (NOT DISABLE_VORBIS)
     if (NOT MSVC AND NOT WIN32 AND NOT EMSCRIPTEN)
-        target_link_libraries(${OPENRCT2_UI_TARGET} PkgConfig::OGG PkgConfig::VORBISFILE)
+        target_link_libraries(openrct2 PkgConfig::OGG PkgConfig::VORBISFILE)
     else ()
-        target_link_libraries(${OPENRCT2_UI_TARGET} ${OGG_LDFLAGS} ${VORBISFILE_LDFLAGS})
+        target_link_libraries(openrct2 ${OGG_LDFLAGS} ${VORBISFILE_LDFLAGS})
     endif ()
 endif ()
 
 if (NOT DISABLE_OPENGL)
     if (WIN32)
-        target_link_libraries(${OPENRCT2_UI_TARGET} opengl32)
+        target_link_libraries(openrct2 opengl32)
     elseif (APPLE OR HAIKU)
-        target_link_libraries(${OPENRCT2_UI_TARGET} ${OPENGL_LIBRARY})
+        target_link_libraries(openrct2 ${OPENGL_LIBRARY})
     else ()
-        target_link_libraries(${OPENRCT2_UI_TARGET} ${GL_LIBRARIES})
+        target_link_libraries(openrct2 ${GL_LIBRARIES})
     endif ()
 endif ()
 
 # Includes
-target_include_directories(${OPENRCT2_UI_TARGET} PRIVATE "${CMAKE_CURRENT_LIST_DIR}/.."
+target_include_directories(openrct2 PRIVATE "${CMAKE_CURRENT_LIST_DIR}/.."
                                               ${OGG_INCLUDE_DIRS}
                                               ${VORBIS_INCLUDE_DIRS}
                                               ${FLAC_INCLUDE_DIRS})
-target_include_directories(${OPENRCT2_UI_TARGET} SYSTEM PRIVATE ${SDL2_INCLUDE_DIRS}
+target_include_directories(openrct2 SYSTEM PRIVATE ${SDL2_INCLUDE_DIRS}
                                                      "${CMAKE_CURRENT_LIST_DIR}/../thirdparty")
 
 # Compiler flags
@@ -205,10 +118,10 @@ if (WIN32)
     # mingw complains about "%zu" not being a valid format specifier for printf, unless we
     # tell it that it is
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -D__USE_MINGW_ANSI_STDIO=1")
-    target_link_libraries(${OPENRCT2_UI_TARGET} comdlg32)
+    target_link_libraries(openrct2 comdlg32)
     if (MSVC)
-        target_link_libraries(${OPENRCT2_UI_TARGET} SDL2::SDL2-static)
-        target_include_directories(${OPENRCT2_UI_TARGET} SYSTEM PRIVATE SDL2::SDL2-static)
+        target_link_libraries(openrct2 SDL2::SDL2-static)
+        target_include_directories(openrct2 SYSTEM PRIVATE SDL2::SDL2-static)
     else ()
         # mingw does not provide proper CMake information like other configurations
         find_path(SDL2_INCLUDE_DIRS SDL2/SDL.h)
@@ -218,7 +131,7 @@ if (WIN32)
             find_library(SDL2_LDFLAGS sdl2)
         endif ()
         # Hardcode some of the libraries used by mingw builds
-        target_link_libraries(${OPENRCT2_UI_TARGET} imm32 winmm setupapi version)
+        target_link_libraries(openrct2 imm32 winmm setupapi version)
     endif ()
 endif ()
 if (MSVC)
@@ -231,7 +144,7 @@ if (MSVC)
 endif ()
 
 # Defines
-target_compile_definitions(${OPENRCT2_UI_TARGET} PUBLIC
+target_compile_definitions(openrct2 PUBLIC
     $<$<BOOL:${DISABLE_FLAC}>:DISABLE_FLAC>
     $<$<BOOL:${DISABLE_VORBIS}>:DISABLE_VORBIS>
     # If OpenGL is enabled then we want to dynamically look up symbols.
@@ -255,13 +168,13 @@ if (ENABLE_HEADERS_CHECK AND "${CMAKE_CXX_COMPILER_ID}" STREQUAL "Clang")
     set_target_properties(openrct2-headers-check PROPERTIES LINKER_LANGUAGE CXX)
     set_source_files_properties(${OPENRCT2_HEADERS_CHECK} PROPERTIES LANGUAGE CXX)
     target_compile_options(openrct2-headers-check PRIVATE -Wno-pragma-once-outside-header -Wno-unused-const-variable)
-    get_target_property(OPENRCT2_INCLUDE_DIRS ${OPENRCT2_UI_TARGET} INCLUDE_DIRECTORIES)
+    get_target_property(OPENRCT2_INCLUDE_DIRS openrct2 INCLUDE_DIRECTORIES)
     set_target_properties(openrct2-headers-check PROPERTIES INCLUDE_DIRECTORIES "${OPENRCT2_INCLUDE_DIRS}")
 endif ()
 
 
 if(MACOS_BUNDLE)
-    add_dependencies(${OPENRCT2_UI_TARGET} openrct2-cli)
+    add_dependencies(openrct2 openrct2-cli)
     set(OUTPUT_NAME "OpenRCT2")
     set(MACOS_APP_NAME "${OUTPUT_NAME}.app")
     set(BUNDLE_FRAMEWORK_DIR "${MACOS_APP_NAME}/Contents/Frameworks")
@@ -269,7 +182,7 @@ if(MACOS_BUNDLE)
     set(SOURCE_DATA_DIR "${ROOT_DIR}/data")
 
     # Add distribution sources
-    target_sources(${OPENRCT2_UI_TARGET}
+    target_sources(openrct2
         PUBLIC ${ROOT_DIR}/distribution/readme.txt
         PUBLIC ${ROOT_DIR}/distribution/changelog.txt
         PUBLIC ${ROOT_DIR}/contributors.md
@@ -289,13 +202,13 @@ if(MACOS_BUNDLE)
         )
 
     if (CMAKE_OSX_ARCHITECTURES MATCHES "${SYSTEM_MACOS_ARCH}")
-        target_sources(${OPENRCT2_UI_TARGET} PUBLIC ${CMAKE_BINARY_DIR}/g2.dat)
+        target_sources(openrct2 PUBLIC ${CMAKE_BINARY_DIR}/g2.dat)
         list(APPEND BUNDLE_RESOURCES ${CMAKE_BINARY_DIR}/g2.dat)
-        target_sources(${OPENRCT2_UI_TARGET} PUBLIC ${CMAKE_BINARY_DIR}/fonts.dat)
+        target_sources(openrct2 PUBLIC ${CMAKE_BINARY_DIR}/fonts.dat)
         list(APPEND BUNDLE_RESOURCES ${CMAKE_BINARY_DIR}/fonts.dat)
-        target_sources(${OPENRCT2_UI_TARGET} PUBLIC ${CMAKE_BINARY_DIR}/tracks.dat)
+        target_sources(openrct2 PUBLIC ${CMAKE_BINARY_DIR}/tracks.dat)
         list(APPEND BUNDLE_RESOURCES ${CMAKE_BINARY_DIR}/tracks.dat)
-        target_sources(${OPENRCT2_UI_TARGET} PUBLIC ${CMAKE_BINARY_DIR}/palettes.dat)
+        target_sources(openrct2 PUBLIC ${CMAKE_BINARY_DIR}/palettes.dat)
         list(APPEND BUNDLE_RESOURCES ${CMAKE_BINARY_DIR}/palettes.dat)
     endif()
 
@@ -351,7 +264,7 @@ if(MACOS_BUNDLE)
     file(COPY ${ASSET_PACK_DIR} DESTINATION "${BUNDLE_RESOURCE_DIR}")
 
     # Create as a bundle
-    set_target_properties(${OPENRCT2_UI_TARGET} PROPERTIES
+    set_target_properties(openrct2 PROPERTIES
         MACOSX_BUNDLE ON
         OUTPUT_NAME ${OUTPUT_NAME}
         MACOSX_BUNDLE_BUNDLE_NAME ${OUTPUT_NAME}

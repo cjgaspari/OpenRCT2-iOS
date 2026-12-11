@@ -1,7 +1,7 @@
 # OpenRCT2 Touch development status
 
 - **Last updated:** October 26, 2026
-- **Working branch:** `ipad` (`touch/iphone-duo-adaptation` merged at `96106a6307`)
+- **Working branch:** `research/iphone` (formerly `ipad`; Mac work on `research/mac-liquid-glass`)
 - **Current goal:** [Goal 6 — Pointer, keyboard, and mouse play](../GOAL-LOOP.md#goal-6--pointer-keyboard-and-mouse-play)
 - **Live slice:** park-only SwiftUI Liquid Glass chrome on a fluidly resizable, rotatable canvas (status on the leading top edge, pause on the trailing top edge, View/rotate on the leading thumb, trailing Build). Standard status/Home UI is restored and system edge gestures take precedence. Portrait stacks View over rotate; compact-height landscape lays them out horizontally. Goal 6/7 end-to-end device proofs remain.
 - **Accepted checkpoint:** physical Files import, persistence, and scenario load on July 16

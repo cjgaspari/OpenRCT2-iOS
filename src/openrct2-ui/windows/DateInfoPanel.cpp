@@ -7,7 +7,6 @@
  * OpenRCT2 is licensed under the GNU General Public License version 3.
  *****************************************************************************/
 
-#include <openrct2-ui/interface/MobileChromePolicy.h>
 #include <openrct2-ui/interface/Widget.h>
 #include <openrct2-ui/interface/Window.h>
 #include <openrct2-ui/windows/Windows.h>
@@ -22,10 +21,6 @@
 #include <openrct2/drawing/Text.h>
 #include <openrct2/localisation/Localisation.Date.h>
 #include <openrct2/ui/WindowManager.h>
-
-#if defined(__APPLE__) && defined(__MACH__)
-    #include <TargetConditionals.h>
-#endif
 
 using namespace OpenRCT2::Drawing;
 
@@ -182,11 +177,6 @@ namespace OpenRCT2::Ui::Windows
 
     WindowBase* dateInfoPanelOpen()
     {
-        if (!OpenRCT2::Ui::ShouldCreateDesktopChromeWindows())
-        {
-            return nullptr;
-        }
-
         // Figure out how much line height we have to work with.
         uint32_t lineHeight = FontGetLineHeight(FontStyle::medium);
         int32_t panelHeight = lineHeight * 2 + 12;

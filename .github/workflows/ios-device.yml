@@ -3,10 +3,10 @@ name: OpenRCT2 Touch iPadOS CI
 on:
   push:
     branches:
-      - ipad
+      - 'research/**'
   pull_request:
     branches:
-      - ipad
+      - 'research/**'
   workflow_dispatch: {}
 
 concurrency:

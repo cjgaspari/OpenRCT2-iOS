@@ -8,6 +8,7 @@
  *****************************************************************************/
 
 #include <array>
+#include <openrct2-ui/interface/NativeWindowHooks.h>
 #include <openrct2-ui/interface/Widget.h>
 #include <openrct2-ui/interface/Window.h>
 #include <openrct2-ui/windows/Windows.h>
@@ -22,18 +23,8 @@
 #include <openrct2/ui/WindowManager.h>
 #include <random>
 
-#if defined(__APPLE__) && defined(__MACH__)
-    #include <TargetConditionals.h>
-#endif
-#if defined(__APPLE__) && defined(__MACH__) && TARGET_OS_OSX
-    #include "MacNativeUI.h"
-#endif
-
 namespace OpenRCT2::Ui::Windows
 {
-#if defined(__APPLE__) && defined(__MACH__) && TARGET_OS_OSX
-    static CloseCallback gMacProgressOnClose = nullptr;
-#endif
     enum ProgressWindowWidgetIdx : WidgetIndex
     {
         WIDX_BACKGROUND,
@@ -238,12 +229,8 @@ namespace OpenRCT2::Ui::Windows
     WindowBase* ProgressWindowOpen(const std::string& text, CloseCallback onClose)
     {
         ContextForceCloseWindowByClass(WindowClass::networkStatus);
-
-#if defined(__APPLE__) && defined(__MACH__) && TARGET_OS_OSX
-        gMacProgressOnClose = onClose;
-        if (OpenRCT2MacNativeProgressPresent(text.c_str()))
+        if (NativeProgressOpen(text, onClose))
             return nullptr;
-#endif
 
         auto* windowMgr = GetWindowManager();
 
@@ -267,9 +254,7 @@ namespace OpenRCT2::Ui::Windows
 
     void ProgressWindowSet(uint32_t currentProgress, uint32_t totalCount, StringId format)
     {
-#if defined(__APPLE__) && defined(__MACH__) && TARGET_OS_OSX
-        OpenRCT2MacNativeProgressSet(currentProgress, totalCount);
-#endif
+        NativeProgressSet(currentProgress, totalCount);
         auto* windowMgr = GetWindowManager();
         auto window = windowMgr->FindByClass(WindowClass::progressWindow);
         if (window == nullptr)
@@ -283,10 +268,7 @@ namespace OpenRCT2::Ui::Windows
     // Closes the window, deliberately *without* executing the callback.
     void ProgressWindowClose()
     {
-#if defined(__APPLE__) && defined(__MACH__) && TARGET_OS_OSX
-        gMacProgressOnClose = nullptr;
-        OpenRCT2MacNativeProgressClose();
-#endif
+        NativeProgressClose();
         auto* windowMgr = GetWindowManager();
         auto window = windowMgr->FindByClass(WindowClass::progressWindow);
         if (window == nullptr)

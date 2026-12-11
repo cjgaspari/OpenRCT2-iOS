@@ -6,53 +6,43 @@
 
 #pragma once
 
-#include <cstdint>
+#include <functional>
+#include <openrct2/interface/ScreenCoords.hpp>
+#include <optional>
+#include <string_view>
 
-#if defined(__APPLE__) && defined(__MACH__)
-    #include <TargetConditionals.h>
-#endif
-
-#if defined(__APPLE__) && defined(__MACH__) && TARGET_OS_OSX
-extern "C" {
-/** UI Lab `parkChrome` — true ⇒ create classic engine toolbars. */
-bool OpenRCT2MacShouldCreateDesktopChromeWindows(void);
-/** Top inset for glass HUD; 0 when classic toolbars are active. */
-int32_t OpenRCT2MacLiquidGlassChromeTopInset(void);
-}
-#endif
+namespace OpenRCT2
+{
+    enum class WindowClass : uint8_t;
+    enum class WindowView : uint8_t;
+} // namespace OpenRCT2
 
 namespace OpenRCT2::Ui
 {
     /**
-     * Single policy gate for desktop toolbars / info panels that native Liquid
-     * Glass park chrome replaces. Prefer this over scattered
-     * `#if TARGET_OS_IOS return nullptr` blocks.
+     * Fork-owned window policy for the OpenRCT2 Touch ports.
      *
-     * research/mac-liquid-glass: on macOS the AppKit/SwiftUI glass toolbar
-     * replaces engine TopToolbar / info panels unless UI Lab disables parkChrome.
+     * Upstream window files stay untouched: the window manager asks this policy
+     * once, at the shared open/create entry points, whether a desktop window
+     * should be created or replaced by native chrome. Keep every platform
+     * decision here (keyed by WindowClass / WindowView) instead of adding
+     * `#if TARGET_OS_*` blocks to individual window files, so upstream merges
+     * do not conflict.
      */
-    inline bool ShouldCreateDesktopChromeWindows()
-    {
-#if defined(__APPLE__) && defined(__MACH__) && TARGET_OS_IOS
-        return false;
-#elif defined(__APPLE__) && defined(__MACH__) && TARGET_OS_OSX
-        return OpenRCT2MacShouldCreateDesktopChromeWindows();
-#else
-        return true;
-#endif
-    }
 
-    /**
-     * Top inset (engine pixels) reserved for Mac Option 1 Liquid Glass dual-top
-     * capsules when engine TopToolbar is suppressed. Must stay in sync with
-     * `WindowGetTopToolbarOffset()` on TARGET_OS_OSX.
-     */
-    inline int32_t MacLiquidGlassChromeTopInset()
-    {
-#if defined(__APPLE__) && defined(__MACH__) && TARGET_OS_OSX
-        return OpenRCT2MacLiquidGlassChromeTopInset();
-#else
-        return 0;
-#endif
-    }
+    // False when native chrome replaces the desktop toolbars / info panels.
+    bool ShouldCreateDesktopChromeWindows();
+
+    // True when the window manager must not open a desktop window for cls.
+    bool IsWindowClassSuppressed(WindowClass cls);
+
+    // True when the window manager must not open a desktop window for view.
+    bool IsWindowViewSuppressed(WindowView view);
+
+    // Platform placement for auto-positioned windows; nullopt keeps the
+    // upstream corner cascade.
+    std::optional<ScreenCoordsXY> GetPlatformAutoPosition(ScreenSize screenSize, ScreenSize windowSize);
+
+    // True when a native scenario picker handled the request.
+    bool OpenNativeScenarioSelect(std::function<void(std::string_view)>& callback);
 } // namespace OpenRCT2::Ui

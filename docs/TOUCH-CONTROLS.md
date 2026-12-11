@@ -1,6 +1,6 @@
 # OpenRCT2 Touch controls
 
-This document records iPad-specific input behavior on the `ipad` branch. The
+This document records iPad-specific input behavior on the `research/iphone` branch. The
 port keeps OpenRCT2's existing mouse and keyboard paths intact and translates
 touch gestures into those established actions wherever practical.
 

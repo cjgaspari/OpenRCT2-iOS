@@ -40,4 +40,4 @@ for arg in "$@"; do
     fi
 done
 
-exec "$BINARY" "${uri_args[@]}" "${opt_args[@]}"
+exec "$BINARY" ${uri_args[@]+"${uri_args[@]}"} "${opt_args[@]}"

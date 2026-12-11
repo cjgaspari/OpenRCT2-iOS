@@ -7,6 +7,7 @@
  * OpenRCT2 is licensed under the GNU General Public License version 3.
  *****************************************************************************/
 
+#include <openrct2-ui/interface/NativeWindowHooks.h>
 #include <openrct2-ui/interface/Widget.h>
 #include <openrct2-ui/interface/Window.h>
 #include <openrct2-ui/windows/Windows.h>
@@ -18,13 +19,6 @@
 #include <openrct2/entity/Staff.h>
 #include <openrct2/localisation/Formatter.h>
 #include <openrct2/ui/WindowManager.h>
-
-#if defined(__APPLE__) && defined(__MACH__)
-    #include <TargetConditionals.h>
-#endif
-#if defined(__APPLE__) && defined(__MACH__) && TARGET_OS_OSX
-    #include "MacNativeUI.h"
-#endif
 
 namespace OpenRCT2::Ui::Windows
 {
@@ -100,10 +94,8 @@ namespace OpenRCT2::Ui::Windows
 
     WindowBase* StaffFirePromptOpen(Peep* peep)
     {
-#if defined(__APPLE__) && defined(__MACH__) && TARGET_OS_OSX
-        if (peep != nullptr && OpenRCT2MacNativeFireStaffPresent(static_cast<uint16_t>(peep->id.ToUnderlying())))
+        if (NativeFireStaffPrompt(peep))
             return nullptr;
-#endif
         // Check if the confirm window already exists
         auto* windowMgr = GetWindowManager();
         auto* window = windowMgr->FocusOrCreate<StaffFirePromptWindow>(

@@ -29,29 +29,9 @@
 #include "WidgetIndexGlobals.h"
 #include "WindowBase.h"
 
-#include <algorithm>
 #include <cassert>
 #include <functional>
 #include <iterator>
-
-#if defined(__APPLE__) && defined(__MACH__)
-    #include <TargetConditionals.h>
-    #if TARGET_OS_OSX
-extern "C" {
-bool OpenRCT2MacShouldCreateDesktopChromeWindows(void);
-int32_t OpenRCT2MacLiquidGlassChromeTopInset(void);
-// Strong defs in MacNativeUI.mm (openrct2 UI). Weak stubs keep openrct2-cli linking.
-__attribute__((weak)) bool OpenRCT2MacShouldCreateDesktopChromeWindows(void)
-{
-    return false;
-}
-__attribute__((weak)) int32_t OpenRCT2MacLiquidGlassChromeTopInset(void)
-{
-    return 72;
-}
-}
-    #endif
-#endif
 
 namespace OpenRCT2
 {
@@ -741,45 +721,6 @@ static constexpr float kWindowScrollLocations[][2] = {
         }
     }
 
-    int32_t WindowGetTopToolbarOffset()
-    {
-#if defined(__APPLE__) && defined(__MACH__) && TARGET_OS_IOS
-        return 0;
-#else
-        auto sceneManager = GetContext()->GetSceneManager();
-        if (sceneManager->getActiveScene() == sceneManager->getTitleScene())
-        {
-            return 0;
-        }
-#if defined(__APPLE__) && defined(__MACH__) && TARGET_OS_OSX
-        // research/mac-liquid-glass: glass HUD inset, or classic toolbar height
-        // when UI Lab disables parkChrome.
-        if (!OpenRCT2MacShouldCreateDesktopChromeWindows())
-            return OpenRCT2MacLiquidGlassChromeTopInset();
-        return kTopToolbarHeight + 1;
-#else
-        return kTopToolbarHeight + 1;
-#endif
-#endif
-    }
-
-    ScreenSize WindowFitToScreen(ScreenSize size)
-    {
-        const int32_t screenWidth = ContextGetWidth();
-        const int32_t screenHeight = ContextGetHeight();
-        if (screenWidth > 0)
-        {
-            size.width = std::min<int32_t>(size.width, screenWidth);
-        }
-        if (screenHeight > 0)
-        {
-            size.height = std::min<int32_t>(size.height, screenHeight);
-        }
-        size.width = std::max<int32_t>(size.width, 64);
-        size.height = std::max<int32_t>(size.height, 64);
-        return size;
-    }
-
     /**
      * rct2: 0x0066F0DD
      */
@@ -844,30 +785,19 @@ static constexpr float kWindowScrollLocations[][2] = {
         {
             titleWind->windowPos.x = (width - titleWind->width) / 2;
             titleWind->windowPos.y = height - 182;
-#if defined(__APPLE__) && defined(__MACH__) && TARGET_OS_IOS
-            titleWind->windowPos.y = std::max(0, std::min(titleWind->windowPos.y, std::max(0, height - titleWind->height)));
-#endif
         }
 
         WindowBase* versionWind = windowMgr->FindByClass(WindowClass::titleVersion);
         if (versionWind != nullptr)
-        {
             versionWind->windowPos.y = height - 30;
-#if defined(__APPLE__) && defined(__MACH__) && TARGET_OS_IOS
-            versionWind->windowPos.y = std::max(0, versionWind->windowPos.y);
-#endif
-        }
 
         WindowBase* exitWind = windowMgr->FindByClass(WindowClass::titleExit);
         if (exitWind != nullptr)
         {
             exitWind->windowPos.x = width - 40;
             exitWind->windowPos.y = height - 64;
-#if defined(__APPLE__) && defined(__MACH__) && TARGET_OS_IOS
-            exitWind->windowPos.x = std::max(0, exitWind->windowPos.x);
-            exitWind->windowPos.y = std::max(0, exitWind->windowPos.y);
-#endif
         }
+        WindowApplyPlatformTitleLayout(width, height);
 
         WindowBase* optionsWind = windowMgr->FindByClass(WindowClass::titleOptions);
         if (optionsWind != nullptr)
