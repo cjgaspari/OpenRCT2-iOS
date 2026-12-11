@@ -73,11 +73,11 @@ namespace OpenRCT2::Ui
             for (const u8string_view extToken : String::split(extensionPattern, ";"))
             {
                 const u8string filter = Path::Combine(directory, extToken);
-                auto scanner = Path::ScanDirectory(filter, false);
-                while (scanner->Next())
+                auto scanner = Path::scanDirectory(filter, false);
+                while (scanner->next())
                 {
                     LoadSaveListItem item;
-                    item.path = scanner->GetPath();
+                    item.path = scanner->getPath();
                     item.type = FileType::file;
                     item.dateModified = Platform::FileGetModifiedTime(item.path.c_str());
                     item.dateFormatted = Platform::FormatShortDate(item.dateModified);

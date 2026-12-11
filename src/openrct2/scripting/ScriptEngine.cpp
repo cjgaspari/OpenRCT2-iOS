@@ -30,6 +30,7 @@
     #include "../platform/Platform.h"
     #include "../ride/ted/PitchAndRoll.h"
     #include "bindings/entity/ScBalloon.hpp"
+    #include "bindings/entity/ScDuck.hpp"
     #include "bindings/entity/ScEntity.hpp"
     #include "bindings/entity/ScGuest.hpp"
     #include "bindings/entity/ScLitter.hpp"
@@ -520,8 +521,14 @@ ScMap Scripting::gScMap;
 ScNetwork Scripting::gScNetwork;
 ScObjectManager Scripting::gScObjectManager;
 ScInstalledObject Scripting::gScInstalledObject;
+ScSceneryObject Scripting::gScSceneryObject;
+ScSmallSceneryObject Scripting::gScSmallSceneryObject;
 ScLargeSceneryObjectTile Scripting::gScLargeSceneryObjectTile;
+ScLargeSceneryObject Scripting::gScLargeSceneryObject;
+ScFootpathSurfaceObject Scripting::gScFootpathSurfaceObject;
+ScSceneryGroupObject Scripting::gScSceneryGroupObject;
 ScObject Scripting::gScObject;
+ScRideObject Scripting::gScRideObject;
 ScPark Scripting::gScPark;
 ScParkMessage Scripting::gScParkMessage;
 ScPlayer Scripting::gScPlayer;
@@ -564,7 +571,13 @@ void ScriptEngine::RegisterClasses(JSContext* ctx)
     gScObjectManager.Register(ctx);
     gScInstalledObject.Register(ctx);
     gScObject.Register(ctx);
+    gScRideObject.Register(ctx);
+    gScSceneryObject.Register(ctx);
+    gScSmallSceneryObject.Register(ctx);
     gScLargeSceneryObjectTile.Register(ctx);
+    gScLargeSceneryObject.Register(ctx);
+    gScFootpathSurfaceObject.Register(ctx);
+    gScSceneryGroupObject.Register(ctx);
     gScPark.Register(ctx);
     gScParkMessage.Register(ctx);
     gScPlayer.Register(ctx);
@@ -583,10 +596,12 @@ void ScriptEngine::RegisterClasses(JSContext* ctx)
     gScEntity.Register(ctx);
     gScPeep.Register(ctx);
     gScGuest.Register(ctx);
+    gScDuck.Register(ctx);
     gScStaff.Register(ctx);
     gScHandyman.Register(ctx);
     gScMechanic.Register(ctx);
     gScSecurity.Register(ctx);
+    gScEntertainer.Register(ctx);
     gScBalloon.Register(ctx);
     gScLitter.Register(ctx);
     gScMoneyEffect.Register(ctx);
@@ -619,7 +634,13 @@ void ScriptEngine::UnregisterClasses()
     gScObjectManager.Unregister();
     gScInstalledObject.Unregister();
     gScObject.Unregister();
+    gScRideObject.Unregister();
+    gScSceneryObject.Unregister();
+    gScSmallSceneryObject.Unregister();
     gScLargeSceneryObjectTile.Unregister();
+    gScLargeSceneryObject.Unregister();
+    gScFootpathSurfaceObject.Unregister();
+    gScSceneryGroupObject.Unregister();
     gScPark.Unregister();
     gScParkMessage.Unregister();
     gScPlayer.Unregister();
@@ -638,10 +659,12 @@ void ScriptEngine::UnregisterClasses()
     gScEntity.Unregister();
     gScPeep.Unregister();
     gScGuest.Unregister();
+    gScDuck.Unregister();
     gScStaff.Unregister();
     gScHandyman.Unregister();
     gScMechanic.Unregister();
     gScSecurity.Unregister();
+    gScEntertainer.Unregister();
     gScBalloon.Unregister();
     gScLitter.Unregister();
     gScMoneyEffect.Unregister();
@@ -824,10 +847,10 @@ std::vector<std::string> ScriptEngine::GetPluginFiles() const
     if (Path::DirectoryExists(base))
     {
         auto pattern = Path::Combine(base, u8"*.js");
-        auto scanner = Path::ScanDirectory(pattern, true);
-        while (scanner->Next())
+        auto scanner = Path::scanDirectory(pattern, true);
+        while (scanner->next())
         {
-            auto path = std::string(scanner->GetPath());
+            auto path = std::string(scanner->getPath());
             if (ShouldLoadScript(path))
             {
                 pluginFiles.push_back(path);
@@ -1301,7 +1324,7 @@ void ScriptEngine::LogPluginInfo(const std::shared_ptr<Plugin>& plugin, std::str
 {
     if (plugin == nullptr)
     {
-        _console.WriteLine(std::string(message));
+        _console.WriteLine(message);
     }
     else
     {
@@ -1484,7 +1507,7 @@ JSValue ScriptEngine::GameActionResultToJS(
     {
         JS_SetPropertyStr(ctx, obj, "cost", JS_NewInt64(ctx, result.cost));
     }
-    if (!result.position.IsNull())
+    if (!result.position.isNull())
     {
         JS_SetPropertyStr(ctx, obj, "position", ToJSValue(ctx, result.position));
     }
@@ -1704,8 +1727,10 @@ const static EnumMap<GameCommand> ActionNameToType = {
     { "ridesetsetting", GameCommand::setRideSetting },
     { "ridesetstatus", GameCommand::setRideStatus },
     { "ridesetvehicle", GameCommand::setRideVehicles },
+    { "ridesetvisibility", GameCommand::setRideVisibility },
     { "scenariosetsetting", GameCommand::editScenarioOptions },
     { "cheatset", GameCommand::cheat },
+    { "scenerysetrestricted", GameCommand::setRestrictedScenery },
     { "signsetname", GameCommand::setSignName },
     { "signsetstyle", GameCommand::setSignStyle },
     { "smallsceneryplace", GameCommand::placeScenery },
@@ -1733,7 +1758,7 @@ const static EnumMap<GameCommand> ActionNameToType = {
 };
 // clang-format on
 
-static std::string GetActionName(GameCommand commandId)
+std::string Scripting::getActionName(GameCommand commandId)
 {
     auto it = ActionNameToType.find(commandId);
     if (it != ActionNameToType.end())
@@ -1780,7 +1805,7 @@ void ScriptEngine::RunGameActionHooks(const GameActions::GameAction& action, Gam
         }
         else
         {
-            auto actionName = GetActionName(actionId);
+            auto actionName = getActionName(actionId);
             if (!actionName.empty())
             {
                 JS_SetPropertyStr(ctx, obj, "action", JSFromStdString(ctx, actionName));
