@@ -213,7 +213,8 @@ struct ViewRotateCluster: View {
 /// fits, else sideways toward the middle of the screen. A sideways tray
 /// scrolls when `ChromeRegionLayout` offers less width than it needs (the
 /// planner clamps it short of View/rotate, inside the safe area); the hammer
-/// stays put above the scroll view.
+/// stays put above the scroll view. With "Default Build view" set to List the
+/// hammer opens the Build sheet instead.
 struct BuildCluster: View {
     @Bindable var model: ParkChromeModel
     var trayAxis: ChromeAxis
@@ -234,6 +235,11 @@ struct BuildCluster: View {
             }
         }
         .fixedSize(horizontal: trayAxis == .vertical, vertical: true)
+        .onChange(of: model.defaultBuildView) { _, newValue in
+            if newValue == .list {
+                closeTray()
+            }
+        }
     }
 
     /// The horizontal tray: the same row as before (tray and hammer, same
@@ -301,6 +307,10 @@ struct BuildCluster: View {
 
     private var hammer: some View {
         Button {
+            if !isTrayOpen, model.defaultBuildView == .list {
+                model.presentBuildTools()
+                return
+            }
             withAnimation(.bouncy) {
                 isTrayOpen.toggle()
             }

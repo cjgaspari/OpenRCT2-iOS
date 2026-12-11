@@ -299,3 +299,27 @@ simplified layout. Branch `touch/duo-desktop-chrome`, merged here.
   launch, iOS Simulator build; iPhone Duo Simulator showed the simplified
   chrome closed and the desktop chrome open. Installed on CJ's iPhone Duo
   for the device check.
+
+### Build tray scrolling and Default Build view
+
+Branch `touch/build-tray-scroll` (CJ asks, 2026-12-11).
+
+- Scrolling: `ChromeRegionPlanner.buildWidthLimit` caps the Build cluster
+  at the room between the hammer and View/rotate on the bottom bar (inside
+  the corner-adapted safe area; from the hammer column on the trailing
+  rail). `place` clamps the Build slot to it, so the reported hit frame is
+  the visible tray. A horizontal tray in `BuildCluster` is the same row
+  (tray bubbles, a clear hammer slot, same spacing and glass IDs) inside a
+  horizontal `ScrollView` anchored at the hammer end; the real hammer sits
+  over the slot so it never scrolls away and the tray still morphs out of
+  and back into it. Fits: no bounce, looks as before. The vertical tray is
+  unchanged: the planner only picks it when the whole stack fits the
+  height (top row cleared), so it cannot overflow.
+- Self-check: open-tray cases added (portrait and iPad vertical and fitting;
+  landscape, Duo outer, swapped fit; a 568x320 landscape and a 375x420
+  window clamp and scroll).
+- Default Build view: Bubbles (tray, default) or List (the "All build
+  tools" sheet), `openrct2.touch.defaultBuildView` in
+  `ParkChromeModel`. Picker next to "Always use simplified iPhone layout"
+  in the desktop File menu and in View → Options (identifier
+  `openrct2.touch.defaultBuildView`).

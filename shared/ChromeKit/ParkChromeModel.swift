@@ -6,6 +6,25 @@
 
 import SwiftUI
 
+#if os(iOS)
+/// The "Default Build view" setting (iPhone/iPad simplified layout).
+enum ParkChromeBuildView: String, CaseIterable, Identifiable {
+    /// The tray of build-tool bubbles that morphs out of the hammer.
+    case bubbles
+    /// The "All build tools" list sheet.
+    case list
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .bubbles: "Bubbles"
+        case .list: "List"
+        }
+    }
+}
+#endif
+
 /// Park status shared by the iPhone/iPad and Mac chrome: status strings,
 /// pause/speed/mute, viewport flags, and whether a park is open. The engine
 /// pushes state in through each platform's bridge; semantic actions go out
@@ -43,10 +62,19 @@ final class ParkChromeModel {
         }
     }
 
+    /// What the compact-layout Build hammer opens: the bubble tray or the
+    /// "All build tools" list sheet.
+    var defaultBuildView: ParkChromeBuildView {
+        didSet {
+            UserDefaults.standard.set(defaultBuildView.rawValue, forKey: Self.defaultBuildViewKey)
+        }
+    }
+
     @ObservationIgnored
     var onChromeLayoutChanged: (() -> Void)?
 
     private static let alwaysSimplifiedLayoutKey = "openrct2.touch.alwaysSimplifiedLayout"
+    private static let defaultBuildViewKey = "openrct2.touch.defaultBuildView"
 
     private static let swapBottomControlsKey = "openrct2.touch.swapBottomControls"
     /// Retired manual Duo right-edge toggle; placement now comes from the
@@ -61,6 +89,8 @@ final class ParkChromeModel {
         #if os(iOS)
         swapBottomControls = UserDefaults.standard.bool(forKey: Self.swapBottomControlsKey)
         alwaysSimplifiedLayout = UserDefaults.standard.bool(forKey: Self.alwaysSimplifiedLayoutKey)
+        defaultBuildView = UserDefaults.standard.string(forKey: Self.defaultBuildViewKey)
+            .flatMap(ParkChromeBuildView.init(rawValue:)) ?? .bubbles
         UserDefaults.standard.removeObject(forKey: Self.retiredDuoRightChromeKey)
         #endif
     }
