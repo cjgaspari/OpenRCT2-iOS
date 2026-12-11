@@ -434,7 +434,7 @@ if (NOT CMAKE_CROSSCOMPILING)
     add_custom_target(graphics DEPENDS OpenRCT2::openrct2-cli ${output_files})
 
     if(NOT DISABLE_GUI)
-        add_dependencies(${OPENRCT2_UI_TARGET} graphics)
+        add_dependencies(openrct2 graphics)
     endif()
     
 else ()
@@ -526,7 +526,7 @@ if (NOT MACOS_BUNDLE OR (MACOS_BUNDLE AND WITH_TESTS))
     if (OPENRCT2_IOS)
         install(TARGETS "libopenrct2" ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}")
         if (NOT DISABLE_GUI)
-            install(TARGETS "openrct2-ui" ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}")
+            install(TARGETS "openrct2" ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}")
         endif ()
     elseif (NOT MACOS_BUNDLE)
         install(TARGETS "libopenrct2" LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}"

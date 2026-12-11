@@ -7,7 +7,7 @@ describe a source preview as an installable public iPad release.
 
 ### Source-only developer preview
 
-This publishes the `ipad` branch and a tagged source snapshot. Users build and
+This publishes the `research/iphone` branch and a tagged source snapshot. Users build and
 sign the app themselves with Xcode. It may be released when every source gate
 below passes, even if the remaining physical-device acceptance gates are
 clearly disclosed.
@@ -30,7 +30,7 @@ record. A Personal Team development build is not a public binary beta.
 
 ## Source gates
 
-- [ ] Work is on `ipad`, the working tree is clean, and the release commit is
+- [ ] Work is on `research/iphone`, the working tree is clean, and the release commit is
   pushed to `origin/ipad`.
 - [ ] `./scripts/check-repo-safety.sh` passes.
 - [ ] `git ls-files ref` reports only `ref/README.md`.
