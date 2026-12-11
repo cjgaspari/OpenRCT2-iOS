@@ -856,6 +856,8 @@ public:
         std::unique_ptr<WindowBase>&& wp, WindowClass cls, ScreenCoordsXY pos, ScreenSize windowSize,
         WindowFlags flags) override
     {
+        if (ShouldSkipWindowCreate(cls))
+            return nullptr;
         windowSize.height += wp->getTitleBarDiffTarget();
         windowSize = WindowFitToScreen(windowSize);
 

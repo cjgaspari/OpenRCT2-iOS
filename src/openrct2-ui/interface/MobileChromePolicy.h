@@ -35,6 +35,11 @@ namespace OpenRCT2::Ui
     // True when the window manager must not open a desktop window for cls.
     bool IsWindowClassSuppressed(WindowClass cls);
 
+    // True when WindowManager::Create must return nullptr for cls: a window
+    // that upstream creates directly (not through OpenWindow) is hidden, or a
+    // native platform window was shown in its place.
+    bool ShouldSkipWindowCreate(WindowClass cls);
+
     // Platform placement for auto-positioned windows; nullopt keeps the
     // upstream corner cascade.
     std::optional<ScreenCoordsXY> GetPlatformAutoPosition(ScreenSize screenSize, ScreenSize windowSize);
