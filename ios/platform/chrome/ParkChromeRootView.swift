@@ -17,6 +17,7 @@ struct ParkChromeRootView: View {
     @Bindable var model: ParkChromeModel
     var scenarioModel: ScenarioPickerModel
     var loadSaveModel: LoadSaveModel
+    var panelCenter: ParkChromePanelCenter
     var layout: ParkChromeLayoutContext
 
     var body: some View {
@@ -55,8 +56,12 @@ struct ParkChromeRootView: View {
                     }
                 ScenarioPickerRootView(model: scenarioModel)
                 LoadSaveRootView(model: loadSaveModel)
+                ParkChromePanelAnchor(center: panelCenter)
             }
             .allowsHitTesting(false)
+        }
+        .overlay(alignment: .bottom) {
+            ParkChromeStatusOverlay(center: panelCenter)
         }
     }
 

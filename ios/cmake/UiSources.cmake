@@ -32,6 +32,7 @@ set(OPENRCT2_UI_SWIFT_SOURCES
     "${ROOT_DIR}/shared/ChromeKit/ChromeInfoPanels.swift"
     "${ROOT_DIR}/ios/platform/chrome/GlassChrome.swift"
     "${ROOT_DIR}/ios/platform/chrome/ParkChromeRootView.swift"
+    "${ROOT_DIR}/ios/platform/chrome/ParkChromePanels.swift"
     "${ROOT_DIR}/ios/platform/chrome/DesktopParkChrome.swift"
     "${ROOT_DIR}/ios/platform/chrome/RCT2ImportView.swift"
     "${ROOT_DIR}/ios/platform/chrome/ChromeRegionPlacement.swift"

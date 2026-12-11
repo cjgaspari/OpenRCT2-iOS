@@ -11,6 +11,10 @@ final class ParkChromeSession: NSObject {
     let model = ParkChromeModel()
     let scenarioModel = ScenarioPickerModel()
     let loadSaveModel = LoadSaveModel()
+    /// Shared ChromeKit native panels (Options, Cheats, messages, prompts, ...).
+    /// The chrome is created and driven on the main thread (the SDL game loop
+    /// runs there too).
+    let panelCenter: ParkChromePanelCenter = MainActor.assumeIsolated { ParkChromePanelCenter() }
     let layoutContext = ParkChromeLayoutContext()
     private let onAction: @convention(c) (Int32, Int32) -> Void
     /// One pass-through host for the whole park chrome: status, pause/speed,
@@ -50,6 +54,13 @@ final class ParkChromeSession: NSObject {
                 self?.bringToFront()
             }
         }
+        MainActor.assumeIsolated {
+            panelCenter.onPresentationChanged = { [weak self] in
+                self?.applyVisibility()
+                self?.bringToFront()
+            }
+            ChromePanels.presenter = panelCenter
+        }
     }
 
     func attach(to parent: UIView) {
@@ -70,6 +81,7 @@ final class ParkChromeSession: NSObject {
             model: model,
             scenarioModel: scenarioModel,
             loadSaveModel: loadSaveModel,
+            panelCenter: panelCenter,
             layout: layoutContext))
         let parentController = parent.owningViewController
         host.view.translatesAutoresizingMaskIntoConstraints = false
@@ -90,6 +102,11 @@ final class ParkChromeSession: NSObject {
     }
 
     func detach() {
+        MainActor.assumeIsolated {
+            if ChromePanels.presenter === panelCenter {
+                ChromePanels.presenter = nil
+            }
+        }
         if let host {
             host.willMove(toParent: nil)
             host.view.removeFromSuperview()
@@ -110,7 +127,9 @@ final class ParkChromeSession: NSObject {
     }
 
     private func applyVisibility() {
+        let panelsPresenting = MainActor.assumeIsolated { panelCenter.isPresenting }
         let visible = model.isParkOpen || scenarioModel.isPresented || loadSaveModel.isPresented
+            || panelsPresenting
         container?.isHidden = !visible
         container?.isUserInteractionEnabled = visible
     }
