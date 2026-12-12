@@ -11,22 +11,23 @@ final class ParkChromeSession: NSObject {
     let model = ParkChromeModel()
     let scenarioModel = ScenarioPickerModel()
     let loadSaveModel = LoadSaveModel()
+    /// Shared ChromeKit native panels (Options, Cheats, messages, prompts, ...).
+    /// The chrome is created and driven on the main thread (the SDL game loop
+    /// runs there too).
+    let panelCenter: ParkChromePanelCenter = MainActor.assumeIsolated { ParkChromePanelCenter() }
+    let layoutContext = ParkChromeLayoutContext()
     private let onAction: @convention(c) (Int32, Int32) -> Void
-    // Layout/hosting state is internal so ParkChromeLayout.swift can own layout.
-    var cameraHost: ParkChromeHostingController<BuildCluster>?
-    var statusHost: ParkChromeHostingController<ParkChromeStatusView>?
-    var pauseHost: ParkChromeHostingController<PauseSpeedMenu>?
-    var dockHost: ParkChromeHostingController<ParkChromeDockView>?
-    var scenarioHost: ModalHostingController<ScenarioPickerRootView>?
-    var loadSaveHost: ModalHostingController<LoadSaveRootView>?
-    var container: ParkChromePassThroughView?
-    var topConstraints: [NSLayoutConstraint] = []
-    var bottomConstraints: [NSLayoutConstraint] = []
-    var modalConstraints: [NSLayoutConstraint] = []
+    /// One pass-through host for the whole park chrome: status, pause/speed,
+    /// View/rotate, Build, and the sheet anchors.
+    private var host: ParkChromeHostingController<ParkChromeRootView>?
+    private var container: ParkChromePassThroughView?
 
     init(onAction: @escaping @convention(c) (Int32, Int32) -> Void) {
         self.onAction = onAction
         super.init()
+        // Desktop chrome toolbar sprites (OpenRCT2 g2 icons), staged into the bundle.
+        ChromeToolbarIconStore.cleanedSpriteDirectory = Bundle.main.resourceURL?
+            .appendingPathComponent("ToolbarSprites", isDirectory: true)
         model.onAction = { [weak self] code, extra in
             self?.onAction(code, extra)
         }
@@ -35,9 +36,7 @@ final class ParkChromeSession: NSObject {
         }
         model.onChromeLayoutChanged = { [weak self] in
             DispatchQueue.main.async {
-                self?.applyTopLayout()
-                self?.applyBottomLayout()
-                self?.applyVisibility()
+                self?.container?.setNeedsLayout()
             }
         }
         scenarioModel.onPresentationChanged = { [weak self] in
@@ -55,82 +54,88 @@ final class ParkChromeSession: NSObject {
                 self?.bringToFront()
             }
         }
+        MainActor.assumeIsolated {
+            panelCenter.onPresentationChanged = { [weak self] in
+                self?.applyVisibility()
+                self?.bringToFront()
+            }
+        }
     }
 
     func attach(to parent: UIView) {
         detach()
 
         let container = ParkChromePassThroughView(frame: parent.bounds)
-        container.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         container.backgroundColor = .clear
         container.isOpaque = false
         container.translatesAutoresizingMaskIntoConstraints = false
-        parent.addSubview(container)
-        NSLayoutConstraint.activate([
-            container.leadingAnchor.constraint(equalTo: parent.leadingAnchor),
-            container.trailingAnchor.constraint(equalTo: parent.trailingAnchor),
-            container.topAnchor.constraint(equalTo: parent.topAnchor),
-            container.bottomAnchor.constraint(equalTo: parent.bottomAnchor),
-        ])
-
-        let parentController = parent.owningViewController
-        let statusHost = ParkChromeHostingController(rootView: ParkChromeStatusView(model: model))
-        let pauseHost = ParkChromeHostingController(rootView: PauseSpeedMenu(model: model))
-        let cameraHost = ParkChromeHostingController(rootView: BuildCluster(model: model))
-        let dockHost = ParkChromeHostingController(rootView: ParkChromeDockView(model: model))
-        let scenarioHost = ModalHostingController(rootView: ScenarioPickerRootView(model: scenarioModel))
-        let loadSaveHost = ModalHostingController(rootView: LoadSaveRootView(model: loadSaveModel))
-        install(statusHost, in: container, parent: parentController)
-        install(pauseHost, in: container, parent: parentController)
-        install(cameraHost, in: container, parent: parentController)
-        install(dockHost, in: container, parent: parentController)
-        install(scenarioHost, in: container, parent: parentController)
-        install(loadSaveHost, in: container, parent: parentController)
-
-        modalConstraints =
-            makeFullScreenConstraints(for: scenarioHost.view, in: container)
-            + makeFullScreenConstraints(for: loadSaveHost.view, in: container)
-        NSLayoutConstraint.activate(modalConstraints)
-
-        self.statusHost = statusHost
-        self.pauseHost = pauseHost
-        self.cameraHost = cameraHost
-        self.dockHost = dockHost
-        self.scenarioHost = scenarioHost
-        self.loadSaveHost = loadSaveHost
-        self.container = container
-        container.onLayoutEnvironmentChanged = { [weak self] in
-            self?.applyTopLayout()
-            self?.applyBottomLayout()
-            self?.applyVisibility()
+        container.layoutContext = layoutContext
+        container.swapBottomControls = { [weak self] in
+            self?.model.swapBottomControls ?? false
         }
-        applyTopLayout()
-        applyBottomLayout()
+        parent.addSubview(container)
+        pinEdges(of: container, to: parent)
+
+        let host = ParkChromeHostingController(rootView: ParkChromeRootView(
+            model: model,
+            scenarioModel: scenarioModel,
+            loadSaveModel: loadSaveModel,
+            panelCenter: panelCenter,
+            layout: layoutContext))
+        let parentController = parent.owningViewController
+        host.view.translatesAutoresizingMaskIntoConstraints = false
+        if let parentController {
+            parentController.addChild(host)
+        }
+        container.addSubview(host.view)
+        pinEdges(of: host.view, to: container)
+        if let parentController {
+            host.didMove(toParent: parentController)
+        }
+
+        self.host = host
+        self.container = container
+        // Register here, not in init: attach() starts with detach(), which
+        // unregisters this session's presenter.
+        MainActor.assumeIsolated {
+            ChromePanels.presenter = panelCenter
+        }
+        container.setNeedsLayout()
         applyVisibility()
         bringToFront()
     }
 
     func detach() {
-        NSLayoutConstraint.deactivate(topConstraints)
-        NSLayoutConstraint.deactivate(bottomConstraints)
-        NSLayoutConstraint.deactivate(modalConstraints)
-        topConstraints = []
-        bottomConstraints = []
-        modalConstraints = []
-        detachHost(statusHost)
-        detachHost(pauseHost)
-        detachHost(cameraHost)
-        detachHost(dockHost)
-        detachHost(scenarioHost)
-        detachHost(loadSaveHost)
+        MainActor.assumeIsolated {
+            if ChromePanels.presenter === panelCenter {
+                ChromePanels.presenter = nil
+            }
+        }
+        if let host {
+            host.willMove(toParent: nil)
+            host.view.removeFromSuperview()
+            host.removeFromParent()
+        }
         container?.removeFromSuperview()
-        statusHost = nil
-        pauseHost = nil
-        cameraHost = nil
-        dockHost = nil
-        scenarioHost = nil
-        loadSaveHost = nil
+        host = nil
         container = nil
+    }
+
+    private func pinEdges(of view: UIView, to parent: UIView) {
+        NSLayoutConstraint.activate([
+            view.leadingAnchor.constraint(equalTo: parent.leadingAnchor),
+            view.trailingAnchor.constraint(equalTo: parent.trailingAnchor),
+            view.topAnchor.constraint(equalTo: parent.topAnchor),
+            view.bottomAnchor.constraint(equalTo: parent.bottomAnchor),
+        ])
+    }
+
+    private func applyVisibility() {
+        let panelsPresenting = MainActor.assumeIsolated { panelCenter.isPresenting }
+        let visible = model.isParkOpen || scenarioModel.isPresented || loadSaveModel.isPresented
+            || panelsPresenting
+        container?.isHidden = !visible
+        container?.isUserInteractionEnabled = visible
     }
 
     func setParkOpen(_ open: Bool) {
@@ -157,11 +162,11 @@ final class ParkChromeSession: NSObject {
         }
     }
 
-    func setStatus(cash: String, guests: String, rating: String, date: String) {
-        model.cash = cash
-        model.guests = guests
-        model.rating = rating
-        model.date = date
+    func setStatus(
+        cash: String, guests: String, rating: String, date: String, temperature: String?, weather: String?
+    ) {
+        model.setStatus(
+            cash: cash, guests: guests, rating: rating, date: date, temperature: temperature, weather: weather)
     }
 
     func presentScenarioPicker(snapshotJSON: String) {

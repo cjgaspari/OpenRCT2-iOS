@@ -11,7 +11,9 @@
 #if TARGET_OS_IOS
 
     #include "NativeChrome.iOS.h"
-    #include "chrome/ParkChromeActions.h"
+    #include "chrome-core/ChromeAction.h"
+    #include "chrome-core/ChromePanels.h"
+    #include "chrome-core/ChromeSnapshots.h"
 
     #include <openrct2-ui/interface/FileBrowser.h>
     #include <openrct2/Context.h>
@@ -36,9 +38,6 @@ namespace OpenRCT2::Ui
 {
     namespace
     {
-        constexpr uint64_t kKibiByte = 1024;
-        constexpr uint64_t kMebiByte = kKibiByte * 1024;
-
         bool gOpen = false;
         bool gIsSave = false;
         LoadSaveAction gAction{};
@@ -49,96 +48,14 @@ namespace OpenRCT2::Ui
         std::vector<u8string> gPaths;
         std::string gSnapshotJSON;
 
-        std::string HumanFileSize(uint64_t bytes)
-        {
-            char buffer[32];
-            if (bytes >= kMebiByte)
-            {
-                std::snprintf(buffer, sizeof(buffer), "%.1f MB", static_cast<double>(bytes) / kMebiByte);
-            }
-            else if (bytes >= kKibiByte)
-            {
-                std::snprintf(buffer, sizeof(buffer), "%llu KB", static_cast<unsigned long long>(bytes / kKibiByte));
-            }
-            else
-            {
-                std::snprintf(buffer, sizeof(buffer), "%llu B", static_cast<unsigned long long>(bytes));
-            }
-            return buffer;
-        }
-
-        std::vector<LoadSaveListItem> ScanFiles(const u8string& directory, std::string_view extensionPattern)
-        {
-            std::vector<LoadSaveListItem> items;
-            for (const u8string_view extToken : String::split(extensionPattern, ";"))
-            {
-                const u8string filter = Path::Combine(directory, extToken);
-                auto scanner = Path::scanDirectory(filter, false);
-                while (scanner->next())
-                {
-                    LoadSaveListItem item;
-                    item.path = scanner->getPath();
-                    item.type = FileType::file;
-                    item.dateModified = Platform::FileGetModifiedTime(item.path.c_str());
-                    item.dateFormatted = Platform::FormatShortDate(item.dateModified);
-                    item.fileSizeBytes = Platform::GetFileSize(item.path.c_str());
-                    item.loaded = item.path == gCurrentLoadedPath;
-                    item.name = Path::GetFileNameWithoutExtension(item.path);
-                    items.push_back(std::move(item));
-                }
-            }
-            std::sort(items.begin(), items.end(), ListItemSort);
-            return items;
-        }
-
-        u8string DefaultSaveName()
-        {
-            if (!gScenarioSavePath.empty())
-            {
-                auto name = Path::GetFileNameWithoutExtension(gScenarioSavePath);
-                if (!name.empty())
-                {
-                    return name;
-                }
-            }
-            return u8"park";
-        }
-
         std::string BuildSnapshotJSON()
         {
-            gPaths.clear();
-            json_t files = json_t::array();
-
-            const auto items = ScanFiles(gDirectory, GetFilterPatternByType(gType, gIsSave, gTrackDesign));
-            int32_t index = 0;
-            for (const auto& item : items)
-            {
-                std::string detail = item.dateFormatted;
-                if (!detail.empty())
-                {
-                    detail += "  \u00B7  ";
-                }
-                detail += HumanFileSize(item.fileSizeBytes);
-
-                files.push_back({
-                    { "id", index },
-                    { "name", item.name },
-                    { "detail", detail },
-                    { "isLoaded", item.loaded },
-                });
-                gPaths.push_back(item.path);
-                ++index;
-            }
-
-            json_t snapshot = {
-                { "isSave", gIsSave },
-                { "title", gIsSave ? "Save Park" : "Load Park" },
-                { "defaultName", DefaultSaveName() },
-                { "emptyMessage", gIsSave ? "No saved parks yet. Name your park below and tap Save."
-                                          : "No saved parks were found." },
-                { "files", std::move(files) },
-            };
-            return snapshot.dump();
+            Chrome::LoadSaveSnapshotRequest request;
+            request.directory = gDirectory;
+            request.filterPattern = GetFilterPatternByType(gType, gIsSave, gTrackDesign);
+            request.isSave = gIsSave;
+            request.defaultName = Chrome::DefaultParkSaveName();
+            return Chrome::BuildLoadSaveSnapshotJSON(request, gPaths);
         }
 
         void ClosePicker()
@@ -200,6 +117,12 @@ namespace OpenRCT2::Ui
         bool isJsCallback, TrackDesign* trackDesign)
     {
         (void)defaultPath;
+        // UI Lab: saved games can fall back to the classic browser, as on the Mac.
+        if (type == LoadSaveType::park
+            && !Chrome::NativeSurfaceEnabled(action == LoadSaveAction::save ? "savePark" : "loadPark"))
+        {
+            return false;
+        }
         gAction = action;
         gType = type;
         gTrackDesign = trackDesign;
@@ -225,21 +148,21 @@ namespace OpenRCT2::Ui
 
     bool NativeLoadSaveHandleAction(int32_t code, int32_t extra)
     {
-        switch (code)
+        switch (Chrome::ChromeActionFromCode(code))
         {
-            case kNativeChromeLoadSaveSelect:
+            case Chrome::ChromeAction::loadSaveSelect:
                 if (gOpen)
                 {
                     SelectEntry(extra);
                 }
                 return true;
-            case kNativeChromeLoadSaveCommit:
+            case Chrome::ChromeAction::loadSaveCommit:
                 if (gOpen && gIsSave)
                 {
                     CommitTypedName();
                 }
                 return true;
-            case kNativeChromeLoadSaveCancel:
+            case Chrome::ChromeAction::loadSaveCancel:
                 if (gOpen)
                 {
                     Cancel();

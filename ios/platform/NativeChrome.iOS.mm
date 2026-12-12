@@ -7,10 +7,11 @@
 #include "NativeChrome.iOS.h"
 
 #include "IOSUIKitWindow.iOS.h"
-#include "NativeChromeActionRouting.iOS.h"
 #include "NativeChromeOverlay.iOS.h"
 #include "NativeChromeInternal.iOS.h"
-#include "NativeChromeParkState.iOS.h"
+#include "chrome-core/ChromeActionRouter.h"
+#include "chrome-core/ChromePanels.h"
+#include "chrome-core/ParkStateSnapshot.h"
 #include "NativeLoadSave.iOS.h"
 #include "NativeScenarioPicker.iOS.h"
 
@@ -103,7 +104,8 @@ namespace
 
 extern "C" void OpenRCT2TouchChromeHandleAction(int32_t code, int32_t extra)
 {
-    QueueChromeAction(code, OpenRCT2::Ui::NativeChromeActionLogName(code), extra);
+    QueueChromeAction(
+        code, OpenRCT2::Ui::Chrome::ChromeActionLogName(OpenRCT2::Ui::Chrome::ChromeActionFromCode(code)), extra);
 }
 
 // OpenRCT2TouchNativeChrome lives in NativeChromeOverlay.iOS.mm
@@ -120,7 +122,7 @@ namespace OpenRCT2::Ui
     namespace
     {
         bool _chromeHasLastState = false;
-        NativeChromeParkStateSnapshot _chromeLastState{};
+        Chrome::ParkStateSnapshot _chromeLastState{};
 
         void AttachOnMainThread(SDL_Window* window)
         {
@@ -135,6 +137,14 @@ namespace OpenRCT2::Ui
             {
                 TOUCH_LOG_INFO(@"[OpenRCT2Touch] native chrome: no UIKit window yet");
                 return;
+            }
+
+            // CJ: no system status bar (time, Wi-Fi, battery) over the game.
+            // SDL's UIKit view controller hides it for borderless windows.
+            if (window != nullptr && (SDL_GetWindowFlags(window) & SDL_WINDOW_BORDERLESS) == 0)
+            {
+                SDL_SetWindowBordered(window, SDL_FALSE);
+                [host.rootViewController setNeedsStatusBarAppearanceUpdate];
             }
 
             [_nativeChromeInstance attachToView:parent];
@@ -194,6 +204,10 @@ namespace OpenRCT2::Ui
 
     void NativeChromeTick()
     {
+        // Native panel prompts answered from SwiftUI run here, on the game
+        // loop, never inside the SwiftUI callback.
+        Chrome::DrainPanelPrompts();
+
         if (_nativeChromeInstance == nil)
         {
             return;
@@ -211,13 +225,14 @@ namespace OpenRCT2::Ui
         }
     #endif
 
-        const NativeChromeParkStateSnapshot state = NativeChromeCaptureParkStateSnapshot();
+        const Chrome::ParkStateSnapshot state = Chrome::CaptureParkStateSnapshot(NativeScenarioPickerIsOpen());
         const BOOL parkOpenChanged = !_chromeHasLastState || state.Open != _chromeLastState.Open;
         const BOOL chromeStateChanged = !_chromeHasLastState || state.Paused != _chromeLastState.Paused
             || state.Speed != _chromeLastState.Speed || state.ViewportFlags != _chromeLastState.ViewportFlags;
         const BOOL statusChanged = !_chromeHasLastState || state.Cash != _chromeLastState.Cash
             || state.Guests != _chromeLastState.Guests || state.Rating != _chromeLastState.Rating
-            || state.Month != _chromeLastState.Month || state.Day != _chromeLastState.Day;
+            || state.Month != _chromeLastState.Month || state.Day != _chromeLastState.Day
+            || state.Temperature != _chromeLastState.Temperature || state.WeatherType != _chromeLastState.WeatherType;
         if (!parkOpenChanged && !chromeStateChanged && !statusChanged)
         {
             return;
@@ -229,12 +244,16 @@ namespace OpenRCT2::Ui
         NSString* guestsText = nil;
         NSString* ratingText = nil;
         NSString* dateText = nil;
+        NSString* temperatureText = nil;
+        NSString* weatherText = nil;
         if (state.Open != 0)
         {
             cashText = [FormatParkCash(state.Cash) retain];
             guestsText = [[NSString alloc] initWithFormat:@"%u", state.Guests];
             ratingText = [[NSString alloc] initWithFormat:@"%u", state.Rating];
             dateText = [FormatParkDate(state.Month, state.Day) retain];
+            temperatureText = [[NSString alloc] initWithFormat:@"%d°C", static_cast<int>(state.Temperature)];
+            weatherText = [[NSString alloc] initWithUTF8String:Chrome::ChromeWeatherLabel(state.WeatherType)];
         }
 
         auto sync = ^{
@@ -250,12 +269,19 @@ namespace OpenRCT2::Ui
           }
           if (state.Open != 0 && (parkOpenChanged || statusChanged))
           {
-              [_nativeChromeInstance updateStatusCash:cashText guests:guestsText rating:ratingText date:dateText];
+              [_nativeChromeInstance updateStatusCash:cashText
+                                               guests:guestsText
+                                               rating:ratingText
+                                                 date:dateText
+                                          temperature:temperatureText
+                                              weather:weatherText];
           }
           [cashText release];
           [guestsText release];
           [ratingText release];
           [dateText release];
+          [temperatureText release];
+          [weatherText release];
         };
         if ([NSThread isMainThread])
         {
@@ -287,8 +313,13 @@ namespace OpenRCT2::Ui
             TOUCH_OS_LOG_INFO("[OpenRCT2Touch] native load/save: invoked action %d", event.user.code);
             return true;
         }
-        if (NativeChromeRouteParkAction(event.user.code, extra))
+        // Park actions run only while a park is on screen. Touch chrome centres
+        // the engine windows it opens, clear of the floating controls.
+        if (Chrome::ChromeParkIsOpen(NativeScenarioPickerIsOpen()))
         {
+            Chrome::ChromeRouterOptions options{};
+            options.centreOpenedWindows = true;
+            Chrome::RouteChromeAction(Chrome::ChromeActionFromCode(event.user.code), extra, options);
             TOUCH_OS_LOG_INFO("[OpenRCT2Touch] native chrome: invoked action %d", event.user.code);
         }
         return true;

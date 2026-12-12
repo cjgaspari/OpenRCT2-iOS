@@ -6,53 +6,81 @@
 
 import SwiftUI
 
+/// The whole park chrome in one SwiftUI tree, hosted by one pass-through
+/// `ParkChromeHostingController`. Compact screens and a folded iPhone Duo get
+/// the simplified touch chrome, placed by `ChromeRegionLayout` per
+/// `ChromeRegion` (top bar, bottom bar, trailing rail); a large screen (the
+/// open Duo inner display, iPad) gets the shared Mac desktop chrome unless
+/// the user keeps the simplified layout. Inert anchors present the sheets,
+/// so open sheets survive a mode switch.
 struct ParkChromeRootView: View {
     @Bindable var model: ParkChromeModel
+    var scenarioModel: ScenarioPickerModel
+    var loadSaveModel: LoadSaveModel
+    var panelCenter: ParkChromePanelCenter
+    var layout: ParkChromeLayoutContext
 
     var body: some View {
-        VStack {
-            TopChromeBar(model: model)
-            Spacer()
-            HStack(alignment: .bottom) {
-                if model.swapBottomControls {
-                    BuildCluster(model: model)
-                    Spacer()
-                    ParkChromeDockView(model: model)
-                } else {
-                    ParkChromeDockView(model: model)
-                    Spacer()
-                    BuildCluster(model: model)
+        let inputs = layout.inputs
+        let mode = ChromeRegionPlanner.interfaceMode(inputs, alwaysSimplified: model.alwaysSimplifiedLayout)
+        Group {
+            if mode == .desktop {
+                ZStack {
+                    if model.isParkOpen {
+                        DesktopParkChrome(model: model, layout: layout)
+                    }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .coordinateSpace(.named(desktopChromeSpace))
+                .onPreferenceChange(DesktopHitFramesKey.self) { frames in
+                    layout.recordDesktop(frames)
+                }
+            } else {
+                simplified(inputs)
+                    .ignoresSafeArea()
             }
         }
-        .padding(.bottom, 8)
-        .padding(.horizontal, 16)
-        .opacity(model.isParkOpen ? 1 : 0)
-        .allowsHitTesting(model.isParkOpen)
-    }
-}
-
-struct ParkChromeDockView: View {
-    @Bindable var model: ParkChromeModel
-
-    var body: some View {
-        ViewRotateCluster(model: model, forceVertical: model.isDuoRightChromeActive)
-    }
-}
-
-/// Keep sheet presentation on a small, always-present chrome host so moving
-/// controls between the standard layout and the app-owned Duo rail doesn't
-/// replace the presenter above SDL's Metal surface.
-struct ParkChromeStatusView: View {
-    @Bindable var model: ParkChromeModel
-
-    var body: some View {
-        StatusMenu(model: model)
-        .sheet(isPresented: $model.isShowingViewTools) {
-            ViewToolsSheet(model: model)
+        .onChange(of: mode, initial: true) { _, newMode in
+            NSLog("[OpenRCT2Touch] native chrome: interface mode %@", newMode.rawValue)
         }
-        .sheet(isPresented: $model.isShowingBuildTools) {
-            BuildToolsSheet(model: model)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("openrct2.touch.parkChrome")
+        .background {
+            ZStack {
+                Color.clear
+                    .sheet(isPresented: $model.isShowingViewTools) {
+                        ViewToolsSheet(model: model)
+                    }
+                    .sheet(isPresented: $model.isShowingBuildTools) {
+                        BuildToolsSheet(model: model)
+                    }
+                ScenarioPickerRootView(model: scenarioModel)
+                LoadSaveRootView(model: loadSaveModel)
+                ParkChromePanelAnchor(center: panelCenter)
+            }
+            .allowsHitTesting(false)
+        }
+        .overlay(alignment: .bottom) {
+            ParkChromeStatusOverlay(center: panelCenter)
+        }
+        // Shared glass tokens (chrome, browsers, panel sheets) follow the
+        // Glass Style Lab knobs live.
+        .chromeGlassStyleLabTokens()
+    }
+
+    private func simplified(_ inputs: ChromeRegionInputs) -> some View {
+        let axes = ChromeRegionPlanner.axes(inputs, buildTrayItems: parkChromeBuildTrayItemCount)
+        return ChromeRegionLayout(inputs: inputs, onPlace: layout.record) {
+            if model.isParkOpen {
+                StatusMenu(model: model)
+                    .chromeSlot(.status)
+                PlaybackCluster(model: model, axis: axes.playback)
+                    .chromeSlot(.playback)
+                ViewRotateCluster(model: model, axis: axes.view)
+                    .chromeSlot(.view)
+                BuildCluster(model: model, trayAxis: axes.buildTray, hammerLeads: axes.buildHammerLeads)
+                    .chromeSlot(.build)
+            }
         }
     }
 }
@@ -64,14 +92,14 @@ struct BuildToolsSheet: View {
     var body: some View {
         ChromeToolsSheetScaffold(title: "Build", onClose: dismissSheet) {
             List {
-                ParkToolsButtonSection(title: nil, items: ParkMenuCatalog.build, onSelect: select)
+                ParkToolsButtonSection(title: nil, items: ChromeMenuCatalog.build, onSelect: select)
             }
             .listStyle(.plain)
             .modifier(ClearListBackground())
         }
     }
 
-    private func select(_ item: ParkMenuItem) {
+    private func select(_ item: ChromeMenuItem) {
         dismissSheet()
         model.queue(item.action)
     }
@@ -89,7 +117,7 @@ struct ViewToolsSheet: View {
     var body: some View {
         ChromeToolsSheetScaffold(title: "View", onClose: dismissSheet) {
             List {
-                ParkToolsButtonSection(title: "Windows", items: ParkMenuCatalog.viewWindows, onSelect: select)
+                ParkToolsButtonSection(title: "Windows", items: ChromeMenuCatalog.viewWindows, onSelect: select)
 
                 Section("Options") {
                     Toggle(isOn: $model.swapBottomControls) {
@@ -102,38 +130,58 @@ struct ViewToolsSheet: View {
                                     .foregroundStyle(.secondary)
                             }
                         } icon: {
-                            ParkChromeSymbol(
+                            ChromeSymbol(
                                 systemImage: "arrow.left.arrow.right",
                                 primary: .blue,
                                 secondary: .cyan)
                         }
                     }
                     .listRowBackground(Color.clear)
-                    .disabled(model.usesDuoRightChrome)
                     .accessibilityIdentifier("openrct2.touch.swapBottomControls")
 
-                    Toggle(isOn: $model.usesDuoRightChrome) {
+                    Toggle(isOn: $model.alwaysSimplifiedLayout) {
                         Label {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("Duo right-edge chrome")
+                                Text("Always use simplified iPhone layout")
                                     .font(.body.weight(.semibold))
-                                Text("Status along bottom; controls in the Duo right-side safe area")
+                                Text("Keep these controls on large screens instead of the Mac toolbar")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
                         } icon: {
-                            ParkChromeSymbol(
-                                systemImage: "sidebar.right",
-                                primary: .blue,
-                                secondary: .cyan)
+                            ChromeSymbol(systemImage: "iphone", primary: .blue, secondary: .cyan)
                         }
                     }
                     .listRowBackground(Color.clear)
-                    .accessibilityIdentifier("openrct2.touch.duoRightChrome")
+                    .accessibilityIdentifier("openrct2.touch.alwaysSimplifiedLayout")
 
-                    ForEach(ParkMenuCatalog.viewToggles) { item in
+                    Picker(selection: $model.defaultBuildView) {
+                        ForEach(ParkChromeBuildView.allCases) { option in
+                            Text(option.title).tag(option)
+                        }
+                    } label: {
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Default Build view")
+                                    .font(.body.weight(.semibold))
+                                Text("What the Build hammer opens")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        } icon: {
+                            ChromeSymbol(
+                                systemImage: ChromeMenuCatalog.buildSheetSymbol,
+                                primary: .orange,
+                                secondary: .yellow)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .listRowBackground(Color.clear)
+                    .accessibilityIdentifier("openrct2.touch.defaultBuildView")
+
+                    ForEach(ChromeMenuCatalog.viewToggles) { item in
                         Toggle(isOn: model.toggleBinding(for: item.action)) {
-                            MenuRow(item: item)
+                            ChromeMenuRow(item: item)
                         }
                         .listRowBackground(Color.clear)
                     }
@@ -165,7 +213,7 @@ struct ViewToolsSheet: View {
         }
     }
 
-    private func select(_ item: ParkMenuItem) {
+    private func select(_ item: ChromeMenuItem) {
         dismissSheet()
         model.queue(item.action)
     }
@@ -201,8 +249,8 @@ private struct ChromeToolsSheetScaffold<Content: View>: View {
 
 private struct ParkToolsButtonSection: View {
     var title: String?
-    let items: [ParkMenuItem]
-    let onSelect: (ParkMenuItem) -> Void
+    let items: [ChromeMenuItem]
+    let onSelect: (ChromeMenuItem) -> Void
 
     var body: some View {
         if let title {
@@ -221,7 +269,7 @@ private struct ParkToolsButtonSection: View {
             Button {
                 onSelect(item)
             } label: {
-                MenuRow(item: item)
+                ChromeMenuRow(item: item)
             }
             .listRowBackground(Color.clear)
         }
@@ -231,5 +279,59 @@ private struct ParkToolsButtonSection: View {
 private struct ClearListBackground: ViewModifier {
     func body(content: Content) -> some View {
         content.scrollContentBackground(.hidden)
+    }
+}
+
+/// Inert anchor that presents the shared ChromeKit scenario browser as a
+/// native medium sheet, so it reads like the View/Build tools rather than
+/// covering the whole scene.
+struct ScenarioPickerRootView: View {
+    @Bindable var model: ScenarioPickerModel
+
+    var body: some View {
+        Color.clear
+            .allowsHitTesting(false)
+            .sheet(isPresented: engineDrivenPresentation(model.isPresented, cancel: model.cancel)) {
+                ScenarioPickerBrowser(model: model)
+                    .modifier(ChromeBrowserSheet())
+            }
+    }
+}
+
+/// Inert anchor for the shared ChromeKit load/save browser sheet.
+struct LoadSaveRootView: View {
+    @Bindable var model: LoadSaveModel
+
+    var body: some View {
+        Color.clear
+            .allowsHitTesting(false)
+            .sheet(isPresented: engineDrivenPresentation(model.isPresented, cancel: model.cancel)) {
+                LoadSaveBrowser(model: model)
+                    .modifier(ChromeBrowserSheet())
+            }
+    }
+}
+
+/// Routes a user swipe-dismiss through the engine cancel path while the engine
+/// stays the source of truth for presentation.
+private func engineDrivenPresentation(_ isPresented: Bool, cancel: @escaping () -> Void) -> Binding<Bool> {
+    Binding(
+        get: { isPresented },
+        set: { newValue in
+            if !newValue, isPresented {
+                cancel()
+            }
+        }
+    )
+}
+
+/// Medium/large page sheet: works in portrait and landscape on iPhone and iPad.
+private struct ChromeBrowserSheet: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+            .presentationContentInteraction(.scrolls)
+            .presentationSizing(.page)
     }
 }

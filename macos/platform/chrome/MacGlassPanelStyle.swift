@@ -10,36 +10,11 @@
 import AppKit
 import SwiftUI
 
-@MainActor
-@Observable
-final class MacGlassStyleKnobs {
-    static let shared = MacGlassStyleKnobs()
+/// The live Style Lab knobs are shared ChromeKit state (ChromeInterfacePrefs).
+typealias MacGlassStyleKnobs = ChromeGlassStyleKnobs
 
-    // Glass chrome — locked CJ Lab defaults (2026-11-24)
-    var useClearGlass: Bool = false // Regular glass
-    var cornerRadius: Double = 18
-    var tintEnabled: Bool = false
-    var tintHue: Double = 0.55
-    var tintSaturation: Double = 0.20
-    var tintBrightness: Double = 0.35
-    var tintOpacity: Double = 0.30
-
-    // Text plates
-    var dimmingOpacity: Double = 0.15
-    var localizedFrost: Bool = true
-    var useThinMaterial: Bool = true
-    var materialOpacity: Double = 0.00
-    var plateCornerRadius: Double = 20
-
-    // Labels
-    var primaryWhite: Double = 1.0
-    var secondaryWhite: Double = 0.78
-    var forceDarkAqua: Bool = true
-
+extension ChromeGlassStyleKnobs {
     var glassStyle: NSGlassEffectView.Style { useClearGlass ? .clear : .regular }
-
-    var primaryLabel: Color { Color.white.opacity(primaryWhite) }
-    var secondaryLabel: Color { Color.white.opacity(secondaryWhite) }
 
     var nsTintColor: NSColor? {
         guard tintEnabled else { return nil }
@@ -49,30 +24,6 @@ final class MacGlassStyleKnobs {
             brightness: tintBrightness,
             alpha: tintOpacity
         )
-    }
-
-    func resetDefaults() {
-        useClearGlass = false
-        cornerRadius = 18
-        tintEnabled = false
-        tintHue = 0.55
-        tintSaturation = 0.20
-        tintBrightness = 0.35
-        tintOpacity = 0.30
-        dimmingOpacity = 0.15
-        localizedFrost = true
-        useThinMaterial = true
-        materialOpacity = 0.00
-        plateCornerRadius = 20
-        primaryWhite = 1.0
-        secondaryWhite = 0.78
-        forceDarkAqua = true
-        MacGlassPanelHost.applyLiveChrome()
-    }
-
-    /// Call after any knob edit so AppKit glass chrome updates immediately.
-    func applyChrome() {
-        MacGlassPanelHost.applyLiveChrome()
     }
 }
 
@@ -98,18 +49,31 @@ enum MacGlassPanelStyle {
 struct MacGlassTextPlate: View {
     var cornerRadius: CGFloat?
     @Bindable private var knobs = MacGlassStyleKnobs.shared
+    /// Reduce Transparency / Increase Contrast switch the custom boosts off.
+    @Environment(\.chromeGlass) private var glass
 
     var body: some View {
         let radius = cornerRadius ?? knobs.plateCornerRadius
         ZStack {
-            if knobs.useThinMaterial {
+            if knobs.useThinMaterial, glass.allowsOpacityBoosts {
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
                     .fill(.thinMaterial)
                     .opacity(knobs.materialOpacity)
             }
             RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .fill(Color.black.opacity(knobs.dimmingOpacity))
+                .fill(Color.black.opacity(glass.boost(knobs.dimmingOpacity)))
         }
+    }
+}
+
+/// Injects the live Style Lab knobs as the shared ChromeKit glass tokens.
+struct MacGlassTokensScope<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+    @Bindable private var knobs = MacGlassStyleKnobs.shared
+
+    var body: some View {
+        content()
+            .environment(\.chromeGlassBase, knobs.tokens)
     }
 }
 
@@ -125,19 +89,8 @@ struct MacGlassFullWash: View {
     }
 }
 
-/// Rounded selection fill, inset so corners stay concentric with list plates.
-/// Always reserves the same inset so selected/unselected text padding matches.
-struct MacGlassSelectionBackground: View {
-    var selected: Bool
-    var cornerRadius: CGFloat = 10
-    var inset: CGFloat = 2
-
-    var body: some View {
-        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-            .fill(selected ? Color.accentColor.opacity(0.28) : Color.clear)
-            .padding(inset)
-    }
-}
+/// Rounded selection fill — shared with the iPhone/iPad browsers (ChromeKit).
+typealias MacGlassSelectionBackground = ChromeSelectionBackground
 
 // MARK: - Shared Lab-default surfaces (reuse across all native screens)
 
@@ -315,11 +268,13 @@ enum MacGlassPanelHost {
         }
 
         let sizedRoot = AnyView(
-            root
-                .frame(minWidth: size.width, minHeight: size.height)
-                .preferredColorScheme(.dark)
-                .environment(\.colorScheme, .dark)
-                .background { MacGlassFullWash() }
+            MacGlassTokensScope {
+                root
+                    .frame(minWidth: size.width, minHeight: size.height)
+                    .preferredColorScheme(.dark)
+                    .environment(\.colorScheme, .dark)
+                    .background { MacGlassFullWash() }
+            }
         )
         let host = NSHostingView(rootView: sizedRoot)
         host.wantsLayer = true
@@ -351,8 +306,6 @@ enum MacGlassPanelHost {
         entry.glass = glass
         registry.append(entry)
         pruneRegistry()
-        MacGlassStyleLab.installHotkeyIfNeeded()
-        MacUILab.installHotkeyIfNeeded()
         return panel
     }
 

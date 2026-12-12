@@ -111,13 +111,20 @@
     }
 }
 
-- (void)updateStatusCash:(NSString*)cash guests:(NSString*)guests rating:(NSString*)rating date:(NSString*)date
+- (void)updateStatusCash:(NSString*)cash
+                  guests:(NSString*)guests
+                  rating:(NSString*)rating
+                    date:(NSString*)date
+             temperature:(NSString*)temperature
+                 weather:(NSString*)weather
 {
     if (_session == nullptr)
     {
         return;
     }
-    OpenRCT2TouchChromeSetStatus(_session, cash.UTF8String, guests.UTF8String, rating.UTF8String, date.UTF8String);
+    OpenRCT2TouchChromeSetStatus(
+        _session, cash.UTF8String, guests.UTF8String, rating.UTF8String, date.UTF8String, temperature.UTF8String,
+        weather.UTF8String);
 }
 
 - (void)presentScenarioPicker:(NSString*)snapshotJSON
