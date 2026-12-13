@@ -105,10 +105,10 @@ struct DesktopToolbar: View {
     private var leftGroups: [GroupSpec] {
         [
             GroupSpec(
-                items: ChromeToolbarItem.playback.filter(context.isShown),
+                items: ChromeToolbarItem.ordered(in: .playback).filter(context.isShown),
                 unionID: "playback", tint: GlassChrome.session, opacity: 0.20),
             GroupSpec(
-                items: ChromeToolbarItem.camera.filter(context.isShown),
+                items: ChromeToolbarItem.ordered(in: .camera).filter(context.isShown),
                 unionID: "camera", tint: GlassChrome.session, opacity: 0.12),
         ].filter { !$0.items.isEmpty }
     }
@@ -116,10 +116,10 @@ struct DesktopToolbar: View {
     private var rightGroups: [GroupSpec] {
         [
             GroupSpec(
-                items: ChromeToolbarItem.construct.filter(context.isShown),
+                items: ChromeToolbarItem.ordered(in: .construct).filter(context.isShown),
                 unionID: "construct", tint: GlassChrome.construct, opacity: 0.18),
             GroupSpec(
-                items: ChromeToolbarItem.manage.filter(context.isShown),
+                items: ChromeToolbarItem.ordered(in: .manage).filter(context.isShown),
                 unionID: "manage", tint: GlassChrome.manage, opacity: 0.14),
         ].filter { !$0.items.isEmpty }
     }
@@ -128,7 +128,6 @@ struct DesktopToolbar: View {
     private var buttonPitch: CGFloat { context.buttonPitch ?? 34 * scale }
     private var groupChrome: CGFloat { 28 * scale }
     private var gap: CGFloat { 10 * scale }
-    private var overflowSlot: CGFloat { 40 * scale }
 
     var body: some View {
         let plan = fitPlan(width: availableWidth)
@@ -136,13 +135,7 @@ struct DesktopToolbar: View {
             ForEach(Array(plan.left.enumerated()), id: \.offset) { _, group in
                 groupView(group)
             }
-            if !plan.leftOverflow.isEmpty {
-                overflowMenu(plan.leftOverflow, tint: context.tintIcons ? GlassChrome.session : nil)
-            }
             Spacer(minLength: 8)
-            if !plan.rightOverflow.isEmpty {
-                overflowMenu(plan.rightOverflow, tint: context.tintIcons ? GlassChrome.manage : nil)
-            }
             ForEach(Array(plan.right.enumerated()), id: \.offset) { _, group in
                 groupView(group)
             }
@@ -156,20 +149,20 @@ struct DesktopToolbar: View {
             unionID: group.spec.unionID,
             plateTint: group.spec.tint,
             plateOpacity: group.spec.opacity,
+            overflow: group.overflow,
             context: context)
         .desktopHitFrame()
     }
 
     private struct FittedGroup {
         let spec: GroupSpec
-        let visible: [ChromeToolbarItem]
+        var visible: [ChromeToolbarItem]
+        var overflow: [ChromeToolbarItem] = []
     }
 
     private struct FitPlan {
         var left: [FittedGroup] = []
         var right: [FittedGroup] = []
-        var leftOverflow: [ChromeToolbarItem] = []
-        var rightOverflow: [ChromeToolbarItem] = []
     }
 
     private func groupWidth(itemCount: Int) -> CGFloat {
@@ -182,80 +175,74 @@ struct DesktopToolbar: View {
         // Budget half the row for each side (minus spacer / padding).
         let sideBudget = max(80, (width - 40) / 2)
 
-        func pack(groups: [GroupSpec]) -> (fitted: [FittedGroup], overflow: [ChromeToolbarItem]) {
+        func pack(groups: [GroupSpec]) -> [FittedGroup] {
             var fitted: [FittedGroup] = []
-            var overflow: [ChromeToolbarItem] = []
             var used: CGFloat = 0
-            for (index, spec) in groups.enumerated() {
-                var visible: [ChromeToolbarItem] = []
-                for item in spec.items {
-                    let nextCount = visible.count + 1
-                    let widthIfAdded = groupWidth(itemCount: nextCount)
-                    let groupDelta = widthIfAdded - groupWidth(itemCount: visible.count)
-                    let gapCost: CGFloat = (fitted.isEmpty && visible.isEmpty) ? 0 : (visible.isEmpty ? gap : 0)
-                    if used + gapCost + groupDelta <= sideBudget - (overflow.isEmpty ? 0 : overflowSlot) {
-                        if visible.isEmpty { used += gapCost }
-                        visible.append(item)
-                        used += groupDelta
-                    } else {
-                        overflow.append(item)
-                    }
+
+            func overflowPayload(from index: Int, prefix: [ChromeToolbarItem] = []) -> [ChromeToolbarItem] {
+                var overflow = prefix
+                overflow.append(contentsOf: groups[index].items)
+                if index + 1 < groups.count {
+                    overflow.append(contentsOf: groups[(index + 1)...].flatMap(\.items))
                 }
-                if !visible.isEmpty {
-                    fitted.append(FittedGroup(spec: spec, visible: visible))
-                } else if index == 0, !spec.items.isEmpty {
-                    // Always keep at least the first icon of the first group if possible.
-                    let first = spec.items[0]
-                    if groupWidth(itemCount: 1) <= sideBudget {
-                        fitted.append(FittedGroup(spec: spec, visible: [first]))
-                        used += groupWidth(itemCount: 1)
-                        overflow.append(contentsOf: spec.items.dropFirst())
-                    } else {
-                        overflow.append(contentsOf: spec.items)
-                    }
-                } else {
-                    overflow.append(contentsOf: spec.items)
-                }
+                var seen = Set<ChromeToolbarItem.ID>()
+                return overflow.filter { seen.insert($0.id).inserted }
             }
-            return (fitted, overflow)
+
+            for (groupIndex, spec) in groups.enumerated() {
+                let gapCost = fitted.isEmpty ? 0 : gap
+                let required = groupWidth(itemCount: spec.items.count)
+                if used + gapCost + required <= sideBudget {
+                    used += gapCost + required
+                    fitted.append(FittedGroup(spec: spec, visible: spec.items))
+                    continue
+                }
+
+                var visibleCount = 0
+                for count in spec.items.indices {
+                    let candidateCount = count + 1
+                    let candidateWidth = groupWidth(itemCount: candidateCount + 1)
+                    if used + gapCost + candidateWidth <= sideBudget {
+                        visibleCount = candidateCount
+                    } else {
+                        break
+                    }
+                }
+                guard visibleCount > 0 else {
+                    guard var last = fitted.popLast() else { break }
+                    let priorGap = fitted.isEmpty ? 0 : gap
+                    used -= priorGap + groupWidth(itemCount: last.visible.count)
+
+                    let originalLast = last.visible
+                    var keepCount = originalLast.count
+                    while keepCount > 0 && used + priorGap + groupWidth(itemCount: keepCount + 1) > sideBudget {
+                        keepCount -= 1
+                    }
+                    guard keepCount > 0 else { break }
+
+                    last.visible = Array(originalLast.prefix(keepCount))
+                    let displaced = Array(originalLast.dropFirst(keepCount))
+                    last.overflow = overflowPayload(from: groupIndex, prefix: displaced)
+                    used += priorGap + groupWidth(itemCount: keepCount + 1)
+                    fitted.append(last)
+                    break
+                }
+
+                let overflow = overflowPayload(from: groupIndex, prefix: Array(spec.items.dropFirst(visibleCount)))
+
+                used += gapCost + groupWidth(itemCount: visibleCount + 1)
+                fitted.append(FittedGroup(
+                    spec: spec,
+                    visible: Array(spec.items.prefix(visibleCount)),
+                    overflow: overflow))
+                break
+            }
+            return fitted
         }
 
-        let leftPacked = pack(groups: leftGroups)
-        let rightPacked = pack(groups: rightGroups)
-        plan.left = leftPacked.fitted
-        plan.leftOverflow = leftPacked.overflow
-        plan.right = rightPacked.fitted
-        plan.rightOverflow = rightPacked.overflow
+        plan.left = pack(groups: leftGroups)
+        plan.right = pack(groups: rightGroups)
         return plan
-    }
-
-    @ViewBuilder
-    private func overflowMenu(_ items: [ChromeToolbarItem], tint: Color?) -> some View {
-        Menu {
-            ForEach(items) { item in
-                if item.opensMenu, let menuContent = context.menuContent {
-                    Menu(item.help) {
-                        menuContent(item)
-                    }
-                } else {
-                    Button(item.help) {
-                        context.onClick(item, DesktopButtonAnchor())
-                    }
-                }
-            }
-        } label: {
-            Image(systemName: "ellipsis")
-                .font(.system(size: 14 * scale, weight: .semibold))
-                .frame(width: 18 * scale, height: 18 * scale)
-                .foregroundStyle(GlassChrome.iconForeground(tint))
-        }
-        .menuStyle(.button)
-        .buttonStyle(.glass)
-        .buttonBorderShape(.circle)
-        .controlSize(scale >= 1.5 ? .large : .regular)
-        .help("More tools")
-        .accessibilityLabel("More tools")
-        .desktopHitFrame()
     }
 }
 
@@ -266,23 +253,106 @@ struct DesktopToolGroup: View {
     var plateTint: Color
     var plateOpacity: Double
     var spacing: CGFloat = 6
+    var overflow: [ChromeToolbarItem] = []
     let context: DesktopToolbarContext
+
+    private struct OverflowControl: Identifiable {
+        let id = "overflow"
+        let items: [ChromeToolbarItem]
+    }
+
+    private enum GroupControl: Identifiable {
+        case toolbar(ChromeToolbarItem)
+        case overflow(OverflowControl)
+
+        var id: String {
+            switch self {
+            case let .toolbar(item):
+                return "toolbar-\(item.rawValue)"
+            case .overflow:
+                return "overflow"
+            }
+        }
+    }
+
+    private var controls: [GroupControl] {
+        var arranged = items.map(GroupControl.toolbar)
+        if !overflow.isEmpty {
+            arranged.append(.overflow(OverflowControl(items: overflow)))
+        }
+        return arranged
+    }
 
     var body: some View {
         ChromeToolbarGroup(
-            items: items,
+            items: controls,
             unionID: unionID,
             plateTint: plateTint,
             plateOpacity: plateOpacity,
             dimming: 0.28,
             spacing: spacing,
             scale: context.scale
-        ) { item in
-            DesktopToolbarButton(
-                item: item,
-                iconTint: context.tintIcons ? plateTint : nil,
-                context: context)
+        ) { control in
+            switch control {
+            case let .toolbar(item):
+                DesktopToolbarButton(
+                    item: item,
+                    iconTint: context.tintIcons ? plateTint : nil,
+                    context: context)
+            case let .overflow(overflow):
+                DesktopToolbarOverflowButton(
+                    items: overflow.items,
+                    tint: context.tintIcons ? plateTint : nil,
+                    context: context)
+            }
         }
+    }
+}
+
+private struct DesktopToolbarOverflowButton: View {
+    let items: [ChromeToolbarItem]
+    let tint: Color?
+    let context: DesktopToolbarContext
+
+    private var scale: CGFloat { context.scale }
+
+    private var uniqueItems: [ChromeToolbarItem] {
+        var seen = Set<ChromeToolbarItem.ID>()
+        return items.filter { seen.insert($0.id).inserted }
+    }
+
+    var body: some View {
+        Menu {
+            ForEach(uniqueItems) { item in
+                if item.opensMenu, let menuContent = context.menuContent {
+                    Menu {
+                        menuContent(item)
+                    } label: {
+                        Label(item.help, systemImage: item.sfSymbol)
+                    }
+                } else {
+                    Button {
+                        context.onClick(item, DesktopButtonAnchor())
+                    } label: {
+                        Label(item.help, systemImage: item.sfSymbol)
+                    }
+                }
+            }
+        }
+        label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 13 * scale, weight: .semibold))
+                .frame(width: 18 * scale, height: 18 * scale)
+                .foregroundStyle(GlassChrome.iconForeground(tint))
+        }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .help("More tools")
+        .accessibilityLabel("More tools")
+        .accessibilityIdentifier("\(context.identifierPrefix).overflow")
+        .buttonStyle(.glass)
+        .buttonBorderShape(.circle)
+        .controlSize(scale >= 1.5 ? .large : .regular)
     }
 }
 

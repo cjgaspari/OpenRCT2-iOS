@@ -249,11 +249,11 @@ enum MacMenuBar {
         }
         let sf = NSMenuItem(title: "SF Symbols", action: #selector(MenuTarget.setSFIcons(_:)), keyEquivalent: "")
         sf.target = MenuTarget.shared
-        sf.state = MacToolbarIconMode.current == .systemSF ? .on : .off
+        sf.state = ChromeToolbarIconMode.current == .systemSF ? .on : .off
         items.append(sf)
         let native = NSMenuItem(title: "In-game Icons", action: #selector(MenuTarget.setNativeIcons(_:)), keyEquivalent: "")
         native.target = MenuTarget.shared
-        native.state = MacToolbarIconMode.current == .nativeInGame ? .on : .off
+        native.state = ChromeToolbarIconMode.current == .nativeInGame ? .on : .off
         items.append(native)
         return items
     }

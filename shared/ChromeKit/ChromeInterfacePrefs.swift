@@ -12,6 +12,64 @@
 
 import SwiftUI
 
+enum ChromeToolbarIconMode: String, CaseIterable, Identifiable {
+    case systemSF = "sf"
+    case nativeInGame = "native"
+
+    static let defaultsKey = "openrct2.mac.glass.iconMode"
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .systemSF: return "SF Symbols"
+        case .nativeInGame: return "In-game Icons"
+        }
+    }
+
+    static var current: ChromeToolbarIconMode {
+        get {
+            let raw = UserDefaults.standard.string(forKey: defaultsKey) ?? ChromeToolbarIconMode.nativeInGame.rawValue
+            return ChromeToolbarIconMode(rawValue: raw) ?? .nativeInGame
+        }
+        set {
+            UserDefaults.standard.set(newValue.rawValue, forKey: defaultsKey)
+            NotificationCenter.default.post(name: .openRCT2ChromePrefsDidChange, object: nil)
+        }
+    }
+}
+
+enum ChromeToolbarCluster: String, CaseIterable, Identifiable {
+    case playback
+    case camera
+    case construct
+    case manage
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .playback: return "Playback"
+        case .camera: return "Camera"
+        case .construct: return "Build"
+        case .manage: return "Manage"
+        }
+    }
+
+    var defaultsKey: String {
+        "openrct2.mac.ui.toolbar.order.\(rawValue)"
+    }
+
+    var defaultItems: [ChromeToolbarItem] {
+        switch self {
+        case .playback: return ChromeToolbarItem.playback
+        case .camera: return ChromeToolbarItem.camera
+        case .construct: return ChromeToolbarItem.construct
+        case .manage: return ChromeToolbarItem.manage
+        }
+    }
+}
+
 // MARK: - UI Lab surfaces
 
 /// Every native surface has a switch back to the classic engine window.
@@ -175,6 +233,13 @@ final class ChromeUILabPrefs {
         }
     }
 
+    var toolbarIconMode: ChromeToolbarIconMode {
+        didSet {
+            defaults.set(toolbarIconMode.rawValue, forKey: ChromeToolbarIconMode.defaultsKey)
+            NotificationCenter.default.post(name: .openRCT2ChromePrefsDidChange, object: nil)
+        }
+    }
+
     private var nativeBySurface: [String: Bool]
 
     static func clampGlassScale(_ value: Double) -> Double {
@@ -212,6 +277,7 @@ final class ChromeUILabPrefs {
         } else {
             tintToolbarIcons = defaults.bool(forKey: tintIconsKey)
         }
+        toolbarIconMode = ChromeToolbarIconMode.current
     }
 
     func isNativeEnabled(_ surface: ChromeUISurface) -> Bool {
@@ -242,6 +308,7 @@ final class ChromeUILabPrefs {
         newsToastEdge = .bottom
         glassChromeScale = 1.0
         tintToolbarIcons = false
+        toolbarIconMode = .nativeInGame
     }
 }
 
@@ -338,6 +405,88 @@ extension ChromeToolbarItem {
             get: { self.isShownByConfig },
             set: { self.setShownByConfig($0) }
         )
+    }
+
+    static func ordered(in group: ChromeToolbarCluster) -> [ChromeToolbarItem] {
+        let defaults = UserDefaults.standard
+        let fallback = group.defaultItems
+        guard let rawItems = defaults.array(forKey: group.defaultsKey) else {
+            return fallback
+        }
+
+        let decoded: [ChromeToolbarItem] = rawItems.compactMap { value in
+            switch value {
+            case let number as NSNumber:
+                return ChromeToolbarItem(rawValue: number.int32Value)
+            case let raw as Int:
+                return ChromeToolbarItem(rawValue: Int32(raw))
+            default:
+                return nil
+            }
+        }
+
+        var seen = Set<ChromeToolbarItem>()
+        let filtered = decoded.filter { item in
+            guard fallback.contains(item), seen.insert(item).inserted else {
+                return false
+            }
+            return true
+        }
+
+        guard !filtered.isEmpty else {
+            return fallback
+        }
+        if filtered.count == fallback.count {
+            return filtered
+        }
+        return filtered + fallback.filter { !seen.contains($0) }
+    }
+
+    @MainActor
+    static func setOrder(_ items: [ChromeToolbarItem], in group: ChromeToolbarCluster) {
+        let sanitized = sanitize(items, for: group)
+        UserDefaults.standard.set(sanitized.map { $0.rawValue }, forKey: group.defaultsKey)
+        ChromeUILabPrefs.shared.toolbarEpoch += 1
+        NotificationCenter.default.post(name: .openRCT2ChromePrefsDidChange, object: nil)
+    }
+
+    @MainActor
+    static func move(_ item: ChromeToolbarItem, in group: ChromeToolbarCluster, delta: Int) {
+        guard delta != 0 else { return }
+        var items = ordered(in: group)
+        guard let index = items.firstIndex(of: item) else { return }
+        let target = index + delta
+        guard target >= 0, target < items.count else { return }
+        items.swapAt(index, target)
+        setOrder(items, in: group)
+    }
+
+    @MainActor
+    static func restoreToolbarCustomizationDefaults() {
+        let defaults = UserDefaults.standard
+        for item in Self.optionsList {
+            defaults.removeObject(forKey: item.visibilityDefaultsKey)
+        }
+        for group in ChromeToolbarCluster.allCases {
+            defaults.removeObject(forKey: group.defaultsKey)
+        }
+        ChromeUILabPrefs.shared.toolbarEpoch += 1
+        NotificationCenter.default.post(name: .openRCT2ChromePrefsDidChange, object: nil)
+    }
+
+    private static func sanitize(_ items: [ChromeToolbarItem], for group: ChromeToolbarCluster) -> [ChromeToolbarItem] {
+        let fallback = group.defaultItems
+        var seen = Set<ChromeToolbarItem>()
+        let filtered = items.filter { item in
+            guard fallback.contains(item), seen.insert(item).inserted else {
+                return false
+            }
+            return true
+        }
+        if filtered.isEmpty {
+            return fallback
+        }
+        return filtered + fallback.filter { !seen.contains($0) }
     }
 
     /// Whether the iPhone/iPad glass toolbar can show this button at all:

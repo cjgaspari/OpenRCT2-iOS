@@ -442,8 +442,6 @@ private struct StatusStripLabel: View {
         includeRatingAndDate: Bool
     ) -> some View {
         HStack(spacing: 6) {
-            ChromeStatusItem(symbol: "banknote", text: ticker.cash, prototype: "$9,999,999.99", style: .hierarchical(.green))
-                .layoutPriority(1)
             if includeGuests {
                 ChromeStatusItem(symbol: "person.3.fill", text: ticker.guests, prototype: "9999", style: .hierarchical(.purple))
             }
@@ -451,6 +449,8 @@ private struct StatusStripLabel: View {
                 ChromeStatusItem(symbol: "star.fill", text: ticker.rating, prototype: "9999", style: .hierarchical(.yellow))
                 ChromeStatusItem.calendar(ticker.date)
             }
+            ChromeStatusItem(symbol: "banknote", text: ticker.cash, prototype: "$9,999,999.99", style: .hierarchical(.green))
+                .layoutPriority(1)
         }
     }
 }

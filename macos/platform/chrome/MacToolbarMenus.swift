@@ -32,23 +32,6 @@ extension ChromeKeyModifiers {
     }
 }
 
-enum MacToolbarIconMode: String {
-    case systemSF = "sf"
-    case nativeInGame = "native"
-
-    static let defaultsKey = "openrct2.mac.glass.iconMode"
-
-    static var current: MacToolbarIconMode {
-        get {
-            let raw = UserDefaults.standard.string(forKey: defaultsKey) ?? MacToolbarIconMode.nativeInGame.rawValue
-            return MacToolbarIconMode(rawValue: raw) ?? .nativeInGame
-        }
-        set {
-            UserDefaults.standard.set(newValue.rawValue, forKey: defaultsKey)
-        }
-    }
-}
-
 @MainActor
 enum MacToolbarMenus {
     /// Dropdown-bearing classic widgets — show NSMenu instead of a primary shortcut.
@@ -126,7 +109,7 @@ enum MacToolbarMenus {
         )
         sf.target = MenuTarget.shared
         sf.isEnabled = true
-        sf.state = MacToolbarIconMode.current == .systemSF ? .on : .off
+        sf.state = ChromeToolbarIconMode.current == .systemSF ? .on : .off
         menu.addItem(sf)
 
         let native = NSMenuItem(
@@ -136,7 +119,7 @@ enum MacToolbarMenus {
         )
         native.target = MenuTarget.shared
         native.isEnabled = true
-        native.state = MacToolbarIconMode.current == .nativeInGame ? .on : .off
+        native.state = ChromeToolbarIconMode.current == .nativeInGame ? .on : .off
         menu.addItem(native)
     }
 }
@@ -153,12 +136,12 @@ final class MenuTarget: NSObject {
     }
 
     @objc func setSFIcons(_ sender: NSMenuItem) {
-        MacToolbarIconMode.current = .systemSF
+        ChromeToolbarIconMode.current = .systemSF
         onIconModeChanged?()
     }
 
     @objc func setNativeIcons(_ sender: NSMenuItem) {
-        MacToolbarIconMode.current = .nativeInGame
+        ChromeToolbarIconMode.current = .nativeInGame
         onIconModeChanged?()
     }
 }

@@ -20,6 +20,12 @@ struct DesktopParkChrome: View {
 
     /// Touch-sized glass buttons (the Mac HUD uses 1), times the Glass UI size.
     private var scale: CGFloat { 1.3 * CGFloat(prefs.glassChromeScale) }
+    private var bottomPillInsets: (leading: CGFloat, trailing: CGFloat) {
+        let safe = layout.inputs.safeArea
+        // Match compact chrome corner geometry: content starts at safe + 12.
+        // The container already adds the +12 outer inset, so apply only safe.
+        return (max(0, safe.leading), max(0, safe.trailing))
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -38,12 +44,30 @@ struct DesktopParkChrome: View {
 
             GlassEffectContainer(spacing: 24) {
                 HStack(alignment: .bottom, spacing: 12) {
-                    ChromeParkStatusPill(
-                        cash: model.cash,
-                        guests: model.guests,
-                        rating: model.rating,
-                        scale: scale,
-                        identifier: "openrct2.touch.desktopStatus")
+                    Menu {
+                        Section("Park") {
+                            ForEach(ChromeMenuCatalog.park) { item in
+                                Button {
+                                    model.queueParkMenu(item.action)
+                                } label: {
+                                    ChromeMenuLabel(item: item)
+                                }
+                            }
+                        }
+                    } label: {
+                        ChromeParkStatusPill(
+                            cash: model.cash,
+                            guests: model.guests,
+                            rating: model.rating,
+                            scale: scale,
+                            identifier: "openrct2.touch.desktopStatus")
+                    }
+                    .menuOrder(.fixed)
+                    .menuStyle(.button)
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Park information")
+                    .accessibilityHint("Opens park information")
+                    .accessibilityIdentifier("openrct2.touch.desktopStatusMenu")
                     Spacer(minLength: 8)
                     ChromeDateWeatherPill(
                         date: model.date,
@@ -53,6 +77,8 @@ struct DesktopParkChrome: View {
                         identifier: "openrct2.touch.desktopDate")
                 }
             }
+            .padding(.leading, bottomPillInsets.leading)
+            .padding(.trailing, bottomPillInsets.trailing)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
@@ -68,19 +94,16 @@ struct DesktopParkChrome: View {
         let rowTop = inputs.safeArea.top
         let row = CGRect(x: 0, y: rowTop, width: width, height: 36 * scale + 28)
         var leading: CGFloat = 0
-        var trailing: CGFloat = 0
         var rects = inputs.occlusions.filter { $0.intersects(row) }
         if let bar = inputs.trailingBarFrame, bar.intersects(row) {
             rects.append(bar)
         }
         for rect in rects where rect.width < width / 2 {
-            if rect.midX > width / 2 {
-                trailing = max(trailing, width - rect.minX - inputs.safeArea.trailing - 12 + 8)
-            } else {
+            if rect.midX <= width / 2 {
                 leading = max(leading, rect.maxX - inputs.safeArea.leading - 12 + 8)
             }
         }
-        return (max(0, leading), max(0, trailing))
+        return (max(0, leading), 0)
     }
 
     private var toolbarContext: DesktopToolbarContext {
@@ -92,6 +115,7 @@ struct DesktopParkChrome: View {
         // Measured on the Duo inner display at 100%: 52 pt glass circles, 8 pt apart.
         context.buttonPitch = 62 * CGFloat(prefs.glassChromeScale)
         context.identifierPrefix = "openrct2.touch.desktop"
+        context.useInGameIcons = prefs.toolbarIconMode == .nativeInGame
         context.tintIcons = prefs.tintToolbarIcons
         // Options → Interface toolbar buttons, as on the Mac (Debug follows
         // Debugging tools). Multiplayer is outside the touch release.
@@ -123,19 +147,6 @@ private struct DesktopToolbarMenu: View {
     var body: some View {
         if item == .fileMenu {
             DesktopMenuRows(entries: ChromeToolbarMenus.fileHead, onSelect: model.send)
-            Divider()
-            Toggle(isOn: $model.alwaysSimplifiedLayout) {
-                Label("Always Use Simplified iPhone Layout", systemImage: "iphone")
-            }
-            Picker(selection: $model.defaultBuildView) {
-                ForEach(ParkChromeBuildView.allCases) { option in
-                    Text(option.title).tag(option)
-                }
-            } label: {
-                Label("Default Build View", systemImage: ChromeMenuCatalog.buildSheetSymbol)
-            }
-            .pickerStyle(.menu)
-            .accessibilityIdentifier("openrct2.touch.defaultBuildView")
             Divider()
             // iOS apps never quit themselves (HIG): no "Exit OpenRCT2".
             DesktopMenuRows(entries: [.item("Quit to Menu", .quitToMenu)], onSelect: model.send)

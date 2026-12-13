@@ -93,7 +93,7 @@ struct ChromeStatusPill<Content: View>: View {
     }
 }
 
-/// Bottom-left desktop pill: cash, guests, park rating.
+/// Bottom-left desktop pill: guests, park rating, cash.
 struct ChromeParkStatusPill: View {
     let cash: String
     let guests: String
@@ -103,9 +103,9 @@ struct ChromeParkStatusPill: View {
 
     var body: some View {
         ChromeStatusPill(scale: scale, identifier: identifier) {
-            ChromeStatusItem(symbol: "banknote", text: cash, prototype: "$9,999,999.99", style: .hierarchical(.green))
             ChromeStatusItem(symbol: "person.3.fill", text: guests, prototype: "9999", style: .hierarchical(.purple))
             ChromeStatusItem(symbol: "star.fill", text: rating, prototype: "9999", style: .hierarchical(.yellow))
+            ChromeStatusItem(symbol: "banknote", text: cash, prototype: "$9,999,999.99", style: .hierarchical(.green))
         }
     }
 }

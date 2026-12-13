@@ -63,7 +63,7 @@ final class MacParkChromeModel: ObservableObject {
         get { park.speed }
         set { park.speed = newValue }
     }
-    @Published var iconMode: MacToolbarIconMode = MacToolbarIconMode.current
+    @Published var iconMode: ChromeToolbarIconMode = ChromeToolbarIconMode.current
     @Published var versionString: String = "OpenRCT2"
     /// In-game glass HUD (toolbar + status). Off on title or when UI Lab disables parkChrome.
     @Published var showParkChrome: Bool = true
@@ -86,7 +86,7 @@ final class MacParkChromeModel: ObservableObject {
     init(onAction: @escaping (Int32, Int32) -> Void) {
         self.onAction = onAction
         MenuTarget.shared.onIconModeChanged = { [weak self] in
-            self?.iconMode = MacToolbarIconMode.current
+            self?.iconMode = ChromeToolbarIconMode.current
         }
         prefsObserver = NotificationCenter.default.addObserver(
             forName: .openRCT2MacChromePrefsDidChange,
@@ -94,6 +94,7 @@ final class MacParkChromeModel: ObservableObject {
             queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated {
+                self?.iconMode = ChromeToolbarIconMode.current
                 self?.prefsEpoch &+= 1
             }
         }

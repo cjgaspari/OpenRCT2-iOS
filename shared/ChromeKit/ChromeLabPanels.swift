@@ -26,20 +26,44 @@ struct ChromeInterfaceRows: View {
         // iPhone/iPad has no news toast.
         newsToastEdgePicker
         #endif
+        toolbarIconModePicker
         Toggle("Tint toolbar icons by group", isOn: $prefs.tintToolbarIcons)
             .chromePanelControl()
-        Section("Toolbar buttons") {
-            ForEach(ChromeToolbarItem.optionsList.filter(\.isAvailableOnThisPlatform)) { widx in
-                if widx == .zoomOut {
-                    EmptyView()
-                } else if widx == .zoomIn {
-                    Toggle("Zoom", isOn: widx.shownBinding)
-                        .chromePanelControl()
-                } else {
-                    Toggle(widx.help, isOn: widx.shownBinding)
-                        .chromePanelControl()
+        #if os(iOS)
+        Section("Layout") {
+            Toggle("Always use simplified iPhone layout", isOn: alwaysSimplifiedLayout)
+                .chromePanelControl()
+
+            Picker("Default Build view", selection: defaultBuildView) {
+                ForEach(ParkChromeBuildView.allCases) { option in
+                    Text(option.title).tag(option)
                 }
             }
+            .pickerStyle(.menu)
+            .chromePanelControl()
+        }
+        #endif
+        Section("Toolbar visibility") {
+            ForEach(ChromeToolbarItem.optionsList.filter(\.isAvailableOnThisPlatform)) { item in
+                Toggle(item.help, isOn: item.shownBinding)
+                    .chromePanelControl()
+            }
+        }
+        ForEach(ChromeToolbarCluster.allCases) { group in
+            let items = ChromeToolbarItem.ordered(in: group).filter { $0.isAvailableOnThisPlatform }
+            if !items.isEmpty {
+                Section("Toolbar order — \(group.title)") {
+                    ForEach(items) { item in
+                        toolbarOrderRow(item: item, group: group, items: items)
+                    }
+                }
+            }
+        }
+        Section {
+            Button("Restore toolbar defaults") {
+                ChromeToolbarItem.restoreToolbarCustomizationDefaults()
+            }
+            .chromePanelControl()
         }
     }
 
@@ -47,6 +71,16 @@ struct ChromeInterfaceRows: View {
         Picker("News toast", selection: $prefs.newsToastEdge) {
             ForEach(ChromeNewsToastEdge.allCases) { edge in
                 Text(edge.title).tag(edge)
+            }
+        }
+        .pickerStyle(.segmented)
+        .chromePanelControl()
+    }
+
+    private var toolbarIconModePicker: some View {
+        Picker("Toolbar icons", selection: $prefs.toolbarIconMode) {
+            ForEach(ChromeToolbarIconMode.allCases) { mode in
+                Text(mode.title).tag(mode)
             }
         }
         .pickerStyle(.segmented)
@@ -69,6 +103,63 @@ struct ChromeInterfaceRows: View {
                 .foregroundStyle(.secondary)
         }
     }
+
+    @ViewBuilder
+    private func toolbarOrderRow(item: ChromeToolbarItem, group: ChromeToolbarCluster, items: [ChromeToolbarItem]) -> some View {
+        HStack(spacing: 10) {
+            Label(item.help, systemImage: item.sfSymbol)
+                .lineLimit(1)
+            Spacer(minLength: 8)
+            HStack(spacing: 6) {
+                Button {
+                    ChromeToolbarItem.move(item, in: group, delta: -1)
+                } label: {
+                    Image(systemName: "arrow.up")
+                }
+                .buttonStyle(.glass)
+                .chromePanelControl()
+                .disabled(items.first == item)
+                .accessibilityLabel("Move \(item.help) up")
+
+                Button {
+                    ChromeToolbarItem.move(item, in: group, delta: 1)
+                } label: {
+                    Image(systemName: "arrow.down")
+                }
+                .buttonStyle(.glass)
+                .chromePanelControl()
+                .disabled(items.last == item)
+                .accessibilityLabel("Move \(item.help) down")
+            }
+        }
+    }
+
+    #if os(iOS)
+    private var alwaysSimplifiedLayout: Binding<Bool> {
+        Binding(
+            get: {
+                UserDefaults.standard.bool(forKey: "openrct2.touch.alwaysSimplifiedLayout")
+            },
+            set: { newValue in
+                UserDefaults.standard.set(newValue, forKey: "openrct2.touch.alwaysSimplifiedLayout")
+                NotificationCenter.default.post(name: .openRCT2ChromePrefsDidChange, object: nil)
+            }
+        )
+    }
+
+    private var defaultBuildView: Binding<ParkChromeBuildView> {
+        Binding(
+            get: {
+                UserDefaults.standard.string(forKey: "openrct2.touch.defaultBuildView")
+                    .flatMap(ParkChromeBuildView.init(rawValue:)) ?? .bubbles
+            },
+            set: { newValue in
+                UserDefaults.standard.set(newValue.rawValue, forKey: "openrct2.touch.defaultBuildView")
+                NotificationCenter.default.post(name: .openRCT2ChromePrefsDidChange, object: nil)
+            }
+        )
+    }
+    #endif
 }
 
 // MARK: - Lab containers
@@ -309,6 +400,7 @@ struct ChromeUILabPanel: View {
                 .chromePanelControl()
                 #endif
                 glassScaleControls
+                toolbarIconModePicker
                 Toggle("Tint toolbar icons by group", isOn: $prefs.tintToolbarIcons)
                     .chromePanelControl()
                 Text("Soft session/construct/manage colors on icons (off by default). Toolbar list: Options → Interface.")
@@ -346,6 +438,16 @@ struct ChromeUILabPanel: View {
 
     private func openGlassStyleLab() {
         _ = ChromePanels.presenter?.present(ChromePanelRequest(kind: .glassStyleLab))
+    }
+
+    private var toolbarIconModePicker: some View {
+        Picker("Toolbar icons", selection: $prefs.toolbarIconMode) {
+            ForEach(ChromeToolbarIconMode.allCases) { mode in
+                Text(mode.title).tag(mode)
+            }
+        }
+        .pickerStyle(.segmented)
+        .chromePanelControl()
     }
 
     private var glassScaleControls: some View {

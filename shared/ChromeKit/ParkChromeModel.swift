@@ -85,6 +85,11 @@ final class ParkChromeModel {
     @ObservationIgnored
     var onAction: ((Int32, Int32) -> Void)?
 
+    #if os(iOS)
+    @ObservationIgnored
+    private var prefsObserver: NSObjectProtocol?
+    #endif
+
     init() {
         #if os(iOS)
         swapBottomControls = UserDefaults.standard.bool(forKey: Self.swapBottomControlsKey)
@@ -92,6 +97,21 @@ final class ParkChromeModel {
         defaultBuildView = UserDefaults.standard.string(forKey: Self.defaultBuildViewKey)
             .flatMap(ParkChromeBuildView.init(rawValue:)) ?? .bubbles
         UserDefaults.standard.removeObject(forKey: Self.retiredDuoRightChromeKey)
+        prefsObserver = NotificationCenter.default.addObserver(
+            forName: .openRCT2ChromePrefsDidChange,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.reloadLayoutPrefsFromDefaults()
+        }
+        #endif
+    }
+
+    deinit {
+        #if os(iOS)
+        if let prefsObserver {
+            NotificationCenter.default.removeObserver(prefsObserver)
+        }
         #endif
     }
 
@@ -220,6 +240,20 @@ final class ParkChromeModel {
             break
         }
     }
+
+    #if os(iOS)
+    private func reloadLayoutPrefsFromDefaults() {
+        let alwaysSimplified = UserDefaults.standard.bool(forKey: Self.alwaysSimplifiedLayoutKey)
+        if alwaysSimplifiedLayout != alwaysSimplified {
+            alwaysSimplifiedLayout = alwaysSimplified
+        }
+        let defaultBuild = UserDefaults.standard.string(forKey: Self.defaultBuildViewKey)
+            .flatMap(ParkChromeBuildView.init(rawValue:)) ?? .bubbles
+        if defaultBuildView != defaultBuild {
+            defaultBuildView = defaultBuild
+        }
+    }
+    #endif
 
     private func setFlag(_ flag: UInt32, enabled: Bool) {
         if enabled {
