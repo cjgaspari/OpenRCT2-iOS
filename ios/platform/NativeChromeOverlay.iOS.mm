@@ -21,6 +21,7 @@
     void* _session;
     UIView* _hostView;
     BOOL _parkOpen;
+    BOOL _titleStartupOpen;
     NSString* _scenarioSnapshotJSON;
     NSString* _loadSaveSnapshotJSON;
 }
@@ -77,6 +78,7 @@
     {
         OpenRCT2TouchChromePresentScenarioPicker(_session, _scenarioSnapshotJSON.UTF8String);
     }
+    OpenRCT2TouchChromeSetTitleStartupOpen(_session, _titleStartupOpen);
     if (_loadSaveSnapshotJSON != nil)
     {
         OpenRCT2TouchChromePresentLoadSave(_session, _loadSaveSnapshotJSON.UTF8String);
@@ -100,6 +102,15 @@
     if (_session != nullptr)
     {
         OpenRCT2TouchChromeSetParkOpen(_session, open);
+    }
+}
+
+- (void)setTitleStartupOpen:(BOOL)open
+{
+    _titleStartupOpen = open;
+    if (_session != nullptr)
+    {
+        OpenRCT2TouchChromeSetTitleStartupOpen(_session, open);
     }
 }
 

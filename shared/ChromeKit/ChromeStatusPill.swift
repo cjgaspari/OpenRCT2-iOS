@@ -11,6 +11,9 @@ import SwiftUI
 struct TabularStatusValue: View {
     let text: String
     let prototype: String
+    var numericValue: Double?
+    var animateNumeric = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack(alignment: .leading) {
@@ -21,6 +24,22 @@ struct TabularStatusValue: View {
         .monospacedDigit()
         .lineLimit(1)
         .fixedSize(horizontal: true, vertical: false)
+        .contentTransition(transitionStyle)
+        .animation(animation, value: numericValue ?? 0)
+    }
+
+    private var transitionStyle: ContentTransition {
+        guard let numericValue, animateNumeric, !reduceMotion else {
+            return .identity
+        }
+        return .numericText(value: numericValue)
+    }
+
+    private var animation: Animation? {
+        guard numericValue != nil, animateNumeric, !reduceMotion else {
+            return nil
+        }
+        return .easeOut(duration: 0.18)
     }
 }
 
@@ -37,12 +56,18 @@ struct ChromeStatusItem: View {
     let symbol: String
     let text: String
     var prototype = ""
+    var numericValue: Double?
+    var animateNumeric = true
     let style: SymbolStyle
 
     var body: some View {
         HStack(spacing: 4) {
             icon
-            TabularStatusValue(text: text, prototype: prototype)
+            TabularStatusValue(
+                text: text,
+                prototype: prototype,
+                numericValue: numericValue,
+                animateNumeric: animateNumeric)
         }
     }
 
@@ -61,7 +86,13 @@ struct ChromeStatusItem: View {
     }
 
     static func calendar(_ text: String, prototype: String = "May 31") -> ChromeStatusItem {
-        ChromeStatusItem(symbol: "calendar", text: text, prototype: prototype, style: .palette(.red, .white))
+        ChromeStatusItem(
+            symbol: "calendar",
+            text: text,
+            prototype: prototype,
+            numericValue: nil,
+            animateNumeric: false,
+            style: .palette(.red, .white))
     }
 }
 
@@ -103,9 +134,24 @@ struct ChromeParkStatusPill: View {
 
     var body: some View {
         ChromeStatusPill(scale: scale, identifier: identifier) {
-            ChromeStatusItem(symbol: "person.3.fill", text: guests, prototype: "9999", style: .hierarchical(.purple))
-            ChromeStatusItem(symbol: "star.fill", text: rating, prototype: "9999", style: .hierarchical(.yellow))
-            ChromeStatusItem(symbol: "banknote", text: cash, prototype: "$9,999,999.99", style: .hierarchical(.green))
+            ChromeStatusItem(
+                symbol: "person.3.fill",
+                text: guests,
+                prototype: "9999",
+                numericValue: statusInteger(from: guests).map(Double.init),
+                style: .hierarchical(.purple))
+            ChromeStatusItem(
+                symbol: "star.fill",
+                text: rating,
+                prototype: "9999",
+                numericValue: statusInteger(from: rating).map(Double.init),
+                style: .hierarchical(.yellow))
+            ChromeStatusItem(
+                symbol: "banknote",
+                text: cash,
+                prototype: "$9,999,999.99",
+                numericValue: statusDecimal(from: cash),
+                style: .hierarchical(.green))
         }
     }
 }
@@ -122,8 +168,28 @@ struct ChromeDateWeatherPill: View {
         ChromeStatusPill(scale: scale, identifier: identifier) {
             ChromeStatusItem.calendar(date)
             ChromeStatusItem(
-                symbol: "thermometer.medium", text: temperature, prototype: "-99°C", style: .hierarchical(.orange))
-            ChromeStatusItem(symbol: "sun.max.fill", text: weather, style: .hierarchical(.yellow))
+                symbol: "thermometer.medium",
+                text: temperature,
+                prototype: "-99°C",
+                numericValue: statusInteger(from: temperature).map(Double.init),
+                style: .hierarchical(.orange))
+            ChromeStatusItem(
+                symbol: "sun.max.fill",
+                text: weather,
+                numericValue: nil,
+                animateNumeric: false,
+                style: .hierarchical(.yellow))
         }
     }
+}
+
+private func statusInteger(from text: String) -> Int? {
+    let filtered = text.filter { $0.isNumber || $0 == "-" }
+    return Int(filtered)
+}
+
+private func statusDecimal(from text: String) -> Double? {
+    let filtered = text.filter { $0.isNumber || $0 == "-" || $0 == "." || $0 == "," }
+        .replacingOccurrences(of: ",", with: "")
+    return Double(filtered)
 }

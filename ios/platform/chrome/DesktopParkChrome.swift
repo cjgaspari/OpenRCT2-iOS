@@ -20,10 +20,11 @@ struct DesktopParkChrome: View {
 
     /// Touch-sized glass buttons (the Mac HUD uses 1), times the Glass UI size.
     private var scale: CGFloat { 1.3 * CGFloat(prefs.glassChromeScale) }
-    private var bottomPillInsets: (leading: CGFloat, trailing: CGFloat) {
+    private let chromeOuterInset: CGFloat = 12
+    private var bottomCornerAnchors: (leading: CGFloat, trailing: CGFloat) {
         let safe = layout.inputs.safeArea
-        // Match compact chrome corner geometry: content starts at safe + 12.
-        // The container already adds the +12 outer inset, so apply only safe.
+        // Shared corner-anchor model for status/date menu labels and bottom
+        // pill placement. Keep width/shape aligned with the 1.2 baseline.
         return (max(0, safe.leading), max(0, safe.trailing))
     }
 
@@ -44,46 +45,69 @@ struct DesktopParkChrome: View {
 
             GlassEffectContainer(spacing: 24) {
                 HStack(alignment: .bottom, spacing: 12) {
-                    Menu {
-                        Section("Park") {
-                            ForEach(ChromeMenuCatalog.park) { item in
-                                Button {
-                                    model.queueParkMenu(item.action)
-                                } label: {
-                                    ChromeMenuLabel(item: item)
-                                }
-                            }
-                        }
-                    } label: {
-                        ChromeParkStatusPill(
-                            cash: model.cash,
-                            guests: model.guests,
-                            rating: model.rating,
-                            scale: scale,
-                            identifier: "openrct2.touch.desktopStatus")
-                    }
-                    .menuOrder(.fixed)
-                    .menuStyle(.button)
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Park information")
-                    .accessibilityHint("Opens park information")
-                    .accessibilityIdentifier("openrct2.touch.desktopStatusMenu")
+                    statusMenu
+                        .padding(.leading, bottomCornerAnchors.leading)
                     Spacer(minLength: 8)
-                    ChromeDateWeatherPill(
-                        date: model.date,
-                        temperature: model.temperature,
-                        weather: model.weather,
-                        scale: scale,
-                        identifier: "openrct2.touch.desktopDate")
+                    dateWeatherMenu
+                        .padding(.trailing, bottomCornerAnchors.trailing)
                 }
             }
-            .padding(.leading, bottomPillInsets.leading)
-            .padding(.trailing, bottomPillInsets.trailing)
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, chromeOuterInset)
         .padding(.vertical, 6)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("openrct2.touch.desktopChrome")
+    }
+
+    private var statusMenu: some View {
+        Menu {
+            parkMenuSection
+        } label: {
+            ChromeParkStatusPill(
+                cash: model.cash,
+                guests: model.guests,
+                rating: model.rating,
+                scale: scale,
+                identifier: "openrct2.touch.desktopStatus")
+        }
+        .menuOrder(.fixed)
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .accessibilityLabel("Park information")
+        .accessibilityHint("Opens park information")
+        .accessibilityIdentifier("openrct2.touch.desktopStatusMenu")
+    }
+
+    private var dateWeatherMenu: some View {
+        Menu {
+            parkMenuSection
+        } label: {
+            ChromeDateWeatherPill(
+                date: model.date,
+                temperature: model.temperature,
+                weather: model.weather,
+                scale: scale,
+                identifier: "openrct2.touch.desktopDate")
+        }
+        .menuOrder(.fixed)
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .accessibilityLabel("Date and weather")
+        .accessibilityHint("Opens park details and messages")
+        .accessibilityIdentifier("openrct2.touch.desktopDateMenu")
+    }
+
+    @ViewBuilder
+    private var parkMenuSection: some View {
+        Section("Park") {
+            ForEach(ChromeMenuCatalog.park) { item in
+                Button {
+                    model.queueParkMenu(item.action)
+                } label: {
+                    ChromeMenuLabel(item: item)
+                }
+            }
+        }
     }
 
     /// Leading/trailing room the top row leaves for occlusions that reach

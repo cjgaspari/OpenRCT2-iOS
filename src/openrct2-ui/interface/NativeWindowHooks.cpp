@@ -54,6 +54,12 @@
 extern "C" void OpenRCT2MacNativeErrorToast(const char* message);
 #endif
 
+#if defined(__APPLE__) && defined(__MACH__) && TARGET_OS_IOS
+    #define OPENRCT2_TOUCH_IOS 1
+#else
+    #define OPENRCT2_TOUCH_IOS 0
+#endif
+
 namespace OpenRCT2::Ui
 {
 #if OPENRCT2_NATIVE_PANELS
@@ -69,6 +75,15 @@ namespace OpenRCT2::Ui
             case WindowClass::titleLogo:
             case WindowClass::titleExit:
                 return OpenRCT2MacUINativeEnabled("titleStartup");
+    #endif
+    #if OPENRCT2_TOUCH_IOS
+            // UI Lab titleStartup: iOS SwiftUI title startup replaces classic title windows.
+            case WindowClass::titleMenu:
+            case WindowClass::titleVersion:
+            case WindowClass::titleOptions:
+            case WindowClass::titleLogo:
+            case WindowClass::titleExit:
+                return Chrome::NativeSurfaceEnabled("titleStartup");
     #endif
             default:
                 return Chrome::PresentPanelForWindowClass(cls);

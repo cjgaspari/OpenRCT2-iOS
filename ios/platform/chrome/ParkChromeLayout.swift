@@ -102,6 +102,9 @@ struct ChromeRegionLayout: Layout {
 final class ParkChromePassThroughView: UIView {
     var layoutContext: ParkChromeLayoutContext?
     var swapBottomControls: () -> Bool = { false }
+    /// Title startup uses a freestanding panel that is not part of the slot
+    /// placement map; while it is visible, allow its subtree to handle taps.
+    var titleStartupInteractionEnabled = false
     override init(frame: CGRect) {
         super.init(frame: frame)
         registerForTraitChanges(
@@ -198,6 +201,9 @@ final class ParkChromePassThroughView: UIView {
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         guard let hit = super.hitTest(point, with: event), hit !== self else {
             return nil
+        }
+        if titleStartupInteractionEnabled {
+            return hit
         }
         // SwiftUI glass controls hit-test as the hosting view itself, so the
         // full-scene host would swallow every park touch. Only accept points

@@ -19,6 +19,7 @@
 - (void)attachToView:(UIView*)parent;
 - (void)detach;
 - (void)setParkOpen:(BOOL)open;
+- (void)setTitleStartupOpen:(BOOL)open;
 - (void)updateParkChromeStatePaused:(BOOL)paused speed:(uint8_t)speed flags:(uint32_t)flags;
 - (void)updateStatusCash:(NSString*)cash
                   guests:(NSString*)guests

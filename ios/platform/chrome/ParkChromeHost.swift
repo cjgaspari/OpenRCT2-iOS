@@ -132,7 +132,7 @@ final class ParkChromeSession: NSObject {
 
     private func applyVisibility() {
         let panelsPresenting = MainActor.assumeIsolated { panelCenter.isPresenting }
-        let visible = model.isParkOpen || scenarioModel.isPresented || loadSaveModel.isPresented
+        let visible = model.isParkOpen || model.isTitleStartupOpen || scenarioModel.isPresented || loadSaveModel.isPresented
             || panelsPresenting
         container?.isHidden = !visible
         container?.isUserInteractionEnabled = visible
@@ -144,6 +144,15 @@ final class ParkChromeSession: NSObject {
             model.isShowingViewTools = false
         }
         model.isParkOpen = open
+        applyVisibility()
+        if open {
+            bringToFront()
+        }
+    }
+
+    func setTitleStartupOpen(_ open: Bool) {
+        model.isTitleStartupOpen = open
+        container?.titleStartupInteractionEnabled = open
         applyVisibility()
         if open {
             bringToFront()

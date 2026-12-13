@@ -32,6 +32,7 @@ enum ParkChromeBuildView: String, CaseIterable, Identifiable {
 @Observable
 final class ParkChromeModel {
     var isParkOpen = false
+    var isTitleStartupOpen = false
     var isPaused = false
     var isMuted = false
     var speed: UInt8 = 1

@@ -107,17 +107,26 @@ private struct ScenarioSourcePicker: View {
     }
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            picker
-                .pickerStyle(.segmented)
-                .fixedSize()
-            picker
-                .pickerStyle(.menu)
-                .frame(maxWidth: .infinity, alignment: .leading)
+        Group {
+            #if os(macOS)
+            ScrollView(.horizontal, showsIndicators: false) {
+                picker
+                    .pickerStyle(.segmented)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .padding(.vertical, 1)
+            }
+            .controlSize(.small)
+            #else
+            ViewThatFits(in: .horizontal) {
+                picker
+                    .pickerStyle(.segmented)
+                    .fixedSize()
+                picker
+                    .pickerStyle(.menu)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            #endif
         }
-        #if os(macOS)
-        .controlSize(.mini)
-        #endif
         .accessibilityIdentifier("openrct2.touch.scenario.sources")
     }
 

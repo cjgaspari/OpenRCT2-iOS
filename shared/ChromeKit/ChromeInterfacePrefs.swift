@@ -157,7 +157,8 @@ enum ChromeUISurface: String, CaseIterable, Identifiable {
         return true
         #else
         switch self {
-        case .titleStartup, .parkChrome, .menuBar: return false
+        case .parkChrome, .menuBar: return false
+        case .titleStartup: return true
         default: return true
         }
         #endif
@@ -451,13 +452,9 @@ extension ChromeToolbarItem {
     }
 
     @MainActor
-    static func move(_ item: ChromeToolbarItem, in group: ChromeToolbarCluster, delta: Int) {
-        guard delta != 0 else { return }
+    static func reorder(in group: ChromeToolbarCluster, fromOffsets: IndexSet, toOffset: Int) {
         var items = ordered(in: group)
-        guard let index = items.firstIndex(of: item) else { return }
-        let target = index + delta
-        guard target >= 0, target < items.count else { return }
-        items.swapAt(index, target)
+        items.move(fromOffsets: fromOffsets, toOffset: toOffset)
         setOrder(items, in: group)
     }
 

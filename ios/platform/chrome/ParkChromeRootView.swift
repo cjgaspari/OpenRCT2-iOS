@@ -26,6 +26,9 @@ struct ParkChromeRootView: View {
         Group {
             if mode == .desktop {
                 ZStack {
+                    if model.isTitleStartupOpen {
+                        TitleStartupView(model: model)
+                    }
                     if model.isParkOpen {
                         DesktopParkChrome(model: model, layout: layout)
                     }
@@ -36,8 +39,13 @@ struct ParkChromeRootView: View {
                     layout.recordDesktop(frames)
                 }
             } else {
-                simplified(inputs)
-                    .ignoresSafeArea()
+                ZStack {
+                    if model.isTitleStartupOpen {
+                        TitleStartupView(model: model)
+                    }
+                    simplified(inputs)
+                }
+                .ignoresSafeArea()
             }
         }
         .onChange(of: mode, initial: true) { _, newMode in
@@ -82,6 +90,46 @@ struct ParkChromeRootView: View {
                     .chromeSlot(.build)
             }
         }
+    }
+}
+
+private struct TitleStartupView: View {
+    let model: ParkChromeModel
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Spacer(minLength: 0)
+            VStack(spacing: 10) {
+                titleAction("New Game", icon: "sparkles", action: .newGame)
+                titleAction("Load Game", icon: "folder.fill", action: .loadGamePrompt)
+                titleAction("Options", icon: "gearshape.fill", action: .options)
+                titleAction("About", icon: "info.circle.fill", action: .about)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 12)
+            .frame(maxWidth: 420)
+            .glassEffect(.regular, in: .rect(cornerRadius: 22, style: .continuous))
+            .padding(.horizontal, 16)
+            .padding(.bottom, 24)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityIdentifier("openrct2.touch.titleStartup")
+        .allowsHitTesting(true)
+    }
+
+    private func titleAction(_ title: String, icon: String, action: ChromeAction) -> some View {
+        Button {
+            model.queue(action, extra: 0)
+        } label: {
+            Label(title, systemImage: icon)
+                .font(.body.weight(.semibold))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(minHeight: 44)
+                .padding(.horizontal, 14)
+        }
+        .buttonStyle(.glass)
+        .buttonBorderShape(.roundedRectangle(radius: 14))
+        .accessibilityIdentifier("openrct2.touch.titleStartup.\(action.rawValue)")
     }
 }
 

@@ -122,6 +122,7 @@ namespace OpenRCT2::Ui
     namespace
     {
         bool _chromeHasLastState = false;
+        bool _chromeTitleStartupOpen = false;
         Chrome::ParkStateSnapshot _chromeLastState{};
 
         void AttachOnMainThread(SDL_Window* window)
@@ -226,6 +227,9 @@ namespace OpenRCT2::Ui
     #endif
 
         const Chrome::ParkStateSnapshot state = Chrome::CaptureParkStateSnapshot(NativeScenarioPickerIsOpen());
+        const bool titleStartupOpen =
+            gLegacyScene == LegacyScene::titleSequence && Chrome::NativeSurfaceEnabled("titleStartup");
+        const bool titleStartupChanged = !_chromeHasLastState || titleStartupOpen != _chromeTitleStartupOpen;
         const BOOL parkOpenChanged = !_chromeHasLastState || state.Open != _chromeLastState.Open;
         const BOOL chromeStateChanged = !_chromeHasLastState || state.Paused != _chromeLastState.Paused
             || state.Speed != _chromeLastState.Speed || state.ViewportFlags != _chromeLastState.ViewportFlags;
@@ -233,11 +237,12 @@ namespace OpenRCT2::Ui
             || state.Guests != _chromeLastState.Guests || state.Rating != _chromeLastState.Rating
             || state.Month != _chromeLastState.Month || state.Day != _chromeLastState.Day
             || state.Temperature != _chromeLastState.Temperature || state.WeatherType != _chromeLastState.WeatherType;
-        if (!parkOpenChanged && !chromeStateChanged && !statusChanged)
+        if (!parkOpenChanged && !chromeStateChanged && !statusChanged && !titleStartupChanged)
         {
             return;
         }
         _chromeLastState = state;
+        _chromeTitleStartupOpen = titleStartupOpen;
         _chromeHasLastState = true;
 
         NSString* cashText = nil;
@@ -260,6 +265,10 @@ namespace OpenRCT2::Ui
           if (parkOpenChanged)
           {
               [_nativeChromeInstance setParkOpen:state.Open != 0];
+          }
+          if (titleStartupChanged)
+          {
+              [_nativeChromeInstance setTitleStartupOpen:titleStartupOpen];
           }
           if (parkOpenChanged || chromeStateChanged)
           {
@@ -313,13 +322,16 @@ namespace OpenRCT2::Ui
             TOUCH_OS_LOG_INFO("[OpenRCT2Touch] native load/save: invoked action %d", event.user.code);
             return true;
         }
-        // Park actions run only while a park is on screen. Touch chrome centres
-        // the engine windows it opens, clear of the floating controls.
-        if (Chrome::ChromeParkIsOpen(NativeScenarioPickerIsOpen()))
+        // Park actions run while a park is on screen. Title startup actions
+        // are also routed on the title scene when native title startup is on.
+        const auto action = Chrome::ChromeActionFromCode(event.user.code);
+        const bool routeAsPark = Chrome::ChromeParkIsOpen(NativeScenarioPickerIsOpen());
+        const bool routeAsTitle = gLegacyScene == LegacyScene::titleSequence;
+        if (routeAsPark || routeAsTitle)
         {
             Chrome::ChromeRouterOptions options{};
             options.centreOpenedWindows = true;
-            Chrome::RouteChromeAction(Chrome::ChromeActionFromCode(event.user.code), extra, options);
+            Chrome::RouteChromeAction(action, extra, options);
             TOUCH_OS_LOG_INFO("[OpenRCT2Touch] native chrome: invoked action %d", event.user.code);
         }
         return true;

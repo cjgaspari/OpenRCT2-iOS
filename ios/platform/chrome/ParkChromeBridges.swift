@@ -38,6 +38,14 @@ func OpenRCT2TouchChromeSetParkOpen(_ sessionPtr: UnsafeMutableRawPointer?, _ op
     Unmanaged<ParkChromeSession>.fromOpaque(sessionPtr).takeUnretainedValue().setParkOpen(open)
 }
 
+@_cdecl("OpenRCT2TouchChromeSetTitleStartupOpen")
+func OpenRCT2TouchChromeSetTitleStartupOpen(_ sessionPtr: UnsafeMutableRawPointer?, _ open: Bool) {
+    guard let sessionPtr else {
+        return
+    }
+    Unmanaged<ParkChromeSession>.fromOpaque(sessionPtr).takeUnretainedValue().setTitleStartupOpen(open)
+}
+
 @_cdecl("OpenRCT2TouchChromeSetState")
 func OpenRCT2TouchChromeSetState(
     _ sessionPtr: UnsafeMutableRawPointer?,

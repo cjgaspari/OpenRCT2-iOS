@@ -18,6 +18,9 @@ import SwiftUI
 /// drive the shared desktop toolbar (the Mac interface on large screens).
 struct ChromeInterfaceRows: View {
     @Bindable private var prefs = ChromeUILabPrefs.shared
+    #if os(iOS)
+    @State private var toolbarEditMode: EditMode = .inactive
+    #endif
 
     var body: some View {
         let _ = prefs.toolbarEpoch
@@ -43,22 +46,46 @@ struct ChromeInterfaceRows: View {
             .chromePanelControl()
         }
         #endif
-        Section("Toolbar visibility") {
-            ForEach(ChromeToolbarItem.optionsList.filter(\.isAvailableOnThisPlatform)) { item in
-                Toggle(item.help, isOn: item.shownBinding)
-                    .chromePanelControl()
+        Section("Toolbar customization") {
+            HStack {
+                Text("Edit to show drag handles for reordering")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                #if os(iOS)
+                EditButton()
+                    .buttonStyle(.bordered)
+                #endif
             }
-        }
-        ForEach(ChromeToolbarCluster.allCases) { group in
-            let items = ChromeToolbarItem.ordered(in: group).filter { $0.isAvailableOnThisPlatform }
-            if !items.isEmpty {
-                Section("Toolbar order — \(group.title)") {
+            .moveDisabled(true)
+
+            ForEach(ChromeToolbarCluster.allCases) { group in
+                let items = ChromeToolbarItem.ordered(in: group).filter { $0.isAvailableOnThisPlatform }
+                if !items.isEmpty {
+                    Text(group.title)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .textCase(.uppercase)
+                        .moveDisabled(true)
                     ForEach(items) { item in
-                        toolbarOrderRow(item: item, group: group, items: items)
+                        Toggle(isOn: item.shownBinding) {
+                            Label(item.help, systemImage: item.sfSymbol)
+                                .lineLimit(1)
+                        }
+                        .chromePanelControl()
+                    }
+                    .onMove { fromOffsets, toOffset in
+                        ChromeToolbarItem.reorder(
+                            in: group,
+                            fromOffsets: fromOffsets,
+                            toOffset: toOffset)
                     }
                 }
             }
         }
+        #if os(iOS)
+        .environment(\.editMode, $toolbarEditMode)
+        #endif
         Section {
             Button("Restore toolbar defaults") {
                 ChromeToolbarItem.restoreToolbarCustomizationDefaults()
@@ -101,36 +128,6 @@ struct ChromeInterfaceRows: View {
             Text("Default 100% is the smallest glass HUD. Separate from classic window scale.")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
-        }
-    }
-
-    @ViewBuilder
-    private func toolbarOrderRow(item: ChromeToolbarItem, group: ChromeToolbarCluster, items: [ChromeToolbarItem]) -> some View {
-        HStack(spacing: 10) {
-            Label(item.help, systemImage: item.sfSymbol)
-                .lineLimit(1)
-            Spacer(minLength: 8)
-            HStack(spacing: 6) {
-                Button {
-                    ChromeToolbarItem.move(item, in: group, delta: -1)
-                } label: {
-                    Image(systemName: "arrow.up")
-                }
-                .buttonStyle(.glass)
-                .chromePanelControl()
-                .disabled(items.first == item)
-                .accessibilityLabel("Move \(item.help) up")
-
-                Button {
-                    ChromeToolbarItem.move(item, in: group, delta: 1)
-                } label: {
-                    Image(systemName: "arrow.down")
-                }
-                .buttonStyle(.glass)
-                .chromePanelControl()
-                .disabled(items.last == item)
-                .accessibilityLabel("Move \(item.help) down")
-            }
         }
     }
 

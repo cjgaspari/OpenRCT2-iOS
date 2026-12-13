@@ -191,7 +191,7 @@ enum ChromeToolbarItem: Int32, CaseIterable, Identifiable {
         case .constructRide: return "hammer.fill"
         case .finances: return "banknote"
         case .research: return "flask.fill"
-        case .rides: return "ferris.wheel"
+        case .rides: return "tram.fill"
         case .park: return "building.2.fill"
         case .staff: return "person.badge.shield.checkmark.fill"
         case .guests: return "person.2.fill"

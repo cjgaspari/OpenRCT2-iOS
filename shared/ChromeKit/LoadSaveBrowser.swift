@@ -91,6 +91,9 @@ struct LoadSaveBrowser: View {
                     .accessibilityIdentifier("openrct2.touch.loadsave.row.\(file.id)")
                     #if os(iOS)
                     .onTapGesture {
+                        select(file)
+                    }
+                    .onTapGesture(count: 2) {
                         selectedFileID = file.id
                         commit(file)
                     }
