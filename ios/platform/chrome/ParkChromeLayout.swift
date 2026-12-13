@@ -140,6 +140,7 @@ final class ParkChromePassThroughView: UIView {
         guard let layoutContext else {
             return
         }
+        let previousInputs = layoutContext.inputs
         let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
         layoutContext.isRightToLeft = rtl
         let size = bounds.size
@@ -193,9 +194,27 @@ final class ParkChromePassThroughView: UIView {
             }
         }
 
-        if layoutContext.inputs != inputs {
+        if shouldDismissKeyboardForLayoutTransition(from: previousInputs, to: inputs) {
+            endEditing(true)
+            NSLog("[OpenRCT2Touch] native text input: dismissed on fold/bar transition")
+        }
+
+        if previousInputs != inputs {
             layoutContext.inputs = inputs
         }
+    }
+
+    private func shouldDismissKeyboardForLayoutTransition(
+        from previous: ChromeRegionInputs,
+        to current: ChromeRegionInputs
+    ) -> Bool {
+        // Ignore the first layout pass before inputs are populated.
+        guard previous.containerSize != .zero else {
+            return false
+        }
+        return previous.divisions != current.divisions
+            || previous.verticalBarEdge != current.verticalBarEdge
+            || previous.trailingBarFrame != current.trailingBarFrame
     }
 
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
