@@ -38,6 +38,14 @@ func OpenRCT2TouchChromeSetParkOpen(_ sessionPtr: UnsafeMutableRawPointer?, _ op
     Unmanaged<ParkChromeSession>.fromOpaque(sessionPtr).takeUnretainedValue().setParkOpen(open)
 }
 
+@_cdecl("OpenRCT2TouchChromeSetTitleStartupOpen")
+func OpenRCT2TouchChromeSetTitleStartupOpen(_ sessionPtr: UnsafeMutableRawPointer?, _ open: Bool) {
+    guard let sessionPtr else {
+        return
+    }
+    Unmanaged<ParkChromeSession>.fromOpaque(sessionPtr).takeUnretainedValue().setTitleStartupOpen(open)
+}
+
 @_cdecl("OpenRCT2TouchChromeSetState")
 func OpenRCT2TouchChromeSetState(
     _ sessionPtr: UnsafeMutableRawPointer?,
@@ -59,7 +67,9 @@ func OpenRCT2TouchChromeSetStatus(
     _ cash: UnsafePointer<CChar>?,
     _ guests: UnsafePointer<CChar>?,
     _ rating: UnsafePointer<CChar>?,
-    _ date: UnsafePointer<CChar>?
+    _ date: UnsafePointer<CChar>?,
+    _ temperature: UnsafePointer<CChar>?,
+    _ weather: UnsafePointer<CChar>?
 ) {
     guard let sessionPtr else {
         return
@@ -68,7 +78,9 @@ func OpenRCT2TouchChromeSetStatus(
         cash: cash.map { String(cString: $0) } ?? "—",
         guests: guests.map { String(cString: $0) } ?? "—",
         rating: rating.map { String(cString: $0) } ?? "—",
-        date: date.map { String(cString: $0) } ?? "—"
+        date: date.map { String(cString: $0) } ?? "—",
+        temperature: temperature.map { String(cString: $0) },
+        weather: weather.map { String(cString: $0) }
     )
 }
 

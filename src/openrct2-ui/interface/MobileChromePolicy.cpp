@@ -17,6 +17,8 @@
 #if defined(__APPLE__) && defined(__MACH__) && TARGET_OS_IOS
     #define OPENRCT2_TOUCH_IOS 1
     #include "NativeScenarioPicker.iOS.h"
+    #include "NativeWindowHooks.h"
+    #include "chrome-core/ChromePanels.h"
 #else
     #define OPENRCT2_TOUCH_IOS 0
 #endif
@@ -72,7 +74,8 @@ namespace OpenRCT2::Ui
 
     bool ShouldSkipWindowCreate(WindowClass cls)
     {
-#if OPENRCT2_MAC_GLASS
+#if OPENRCT2_MAC_GLASS || OPENRCT2_TOUCH_IOS
+        // Native panels (shared ChromeKit views) replace these engine windows.
         if (OpenNativeWindow(cls))
         {
             return true;
@@ -104,6 +107,9 @@ namespace OpenRCT2::Ui
     bool OpenNativeScenarioSelect([[maybe_unused]] std::function<void(std::string_view)>& callback)
     {
 #if OPENRCT2_TOUCH_IOS
+        // UI Lab: the classic scenario window when switched off, as on the Mac.
+        if (!Chrome::NativeSurfaceEnabled("scenarioSelect"))
+            return false;
         NativeScenarioPickerOpen(std::move(callback));
         return true;
 #elif OPENRCT2_MAC_GLASS

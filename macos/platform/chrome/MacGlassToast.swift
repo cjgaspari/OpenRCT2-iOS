@@ -15,6 +15,7 @@ enum MacToastKind: Equatable {
 }
 
 struct MacGlassToastBar: View {
+    @Environment(\.chromeGlass) private var glass
     let kind: MacToastKind
     let message: String
     let showSubject: Bool
@@ -57,9 +58,11 @@ struct MacGlassToastBar: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .background(Color.black.opacity(0.22), in: Capsule())
+        .background(Color.black.opacity(glass.boost(0.22)), in: Capsule())
         .glassEffect(
-            kind == .error
+            !glass.allowsOpacityBoosts
+                ? .regular
+                : kind == .error
                 ? GlassChrome.statusPlate(tint: .orange, opacity: 0.28)
                 : GlassChrome.statusPlate(tint: GlassChrome.session, opacity: 0.30),
             in: .capsule

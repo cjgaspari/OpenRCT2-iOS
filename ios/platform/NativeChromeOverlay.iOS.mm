@@ -21,6 +21,7 @@
     void* _session;
     UIView* _hostView;
     BOOL _parkOpen;
+    BOOL _titleStartupOpen;
     NSString* _scenarioSnapshotJSON;
     NSString* _loadSaveSnapshotJSON;
 }
@@ -77,6 +78,7 @@
     {
         OpenRCT2TouchChromePresentScenarioPicker(_session, _scenarioSnapshotJSON.UTF8String);
     }
+    OpenRCT2TouchChromeSetTitleStartupOpen(_session, _titleStartupOpen);
     if (_loadSaveSnapshotJSON != nil)
     {
         OpenRCT2TouchChromePresentLoadSave(_session, _loadSaveSnapshotJSON.UTF8String);
@@ -103,6 +105,15 @@
     }
 }
 
+- (void)setTitleStartupOpen:(BOOL)open
+{
+    _titleStartupOpen = open;
+    if (_session != nullptr)
+    {
+        OpenRCT2TouchChromeSetTitleStartupOpen(_session, open);
+    }
+}
+
 - (void)updateParkChromeStatePaused:(BOOL)paused speed:(uint8_t)speed flags:(uint32_t)flags
 {
     if (_session != nullptr)
@@ -111,13 +122,20 @@
     }
 }
 
-- (void)updateStatusCash:(NSString*)cash guests:(NSString*)guests rating:(NSString*)rating date:(NSString*)date
+- (void)updateStatusCash:(NSString*)cash
+                  guests:(NSString*)guests
+                  rating:(NSString*)rating
+                    date:(NSString*)date
+             temperature:(NSString*)temperature
+                 weather:(NSString*)weather
 {
     if (_session == nullptr)
     {
         return;
     }
-    OpenRCT2TouchChromeSetStatus(_session, cash.UTF8String, guests.UTF8String, rating.UTF8String, date.UTF8String);
+    OpenRCT2TouchChromeSetStatus(
+        _session, cash.UTF8String, guests.UTF8String, rating.UTF8String, date.UTF8String, temperature.UTF8String,
+        weather.UTF8String);
 }
 
 - (void)presentScenarioPicker:(NSString*)snapshotJSON

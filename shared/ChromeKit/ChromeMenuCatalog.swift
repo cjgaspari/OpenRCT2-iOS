@@ -4,19 +4,34 @@
  * OpenRCT2 Touch is licensed under the GNU General Public License version 3.
  *****************************************************************************/
 
-import Foundation
+import SwiftUI
 
-struct ParkMenuItem: Identifiable {
+/// One semantic chrome command: a stable id, user-facing title/subtitle,
+/// SF Symbols, and the `ChromeAction` code it sends. The same entries feed the
+/// iPhone/iPad menus and sheets; `shortcut` carries the Mac menu bar key.
+struct ChromeMenuItem: Identifiable {
     let id: String
     let title: String
     let subtitle: String
     let systemImage: String
     let fallbackImage: String
-    let action: ParkChromeAction
+    let action: ChromeAction
+
+    /// Mac menu bar key equivalent, if the command has one.
+    var shortcut: KeyboardShortcut? {
+        ChromeMenuCatalog.shortcuts[id]
+    }
 }
 
-enum ParkMenuCatalog {
-    static let build: [ParkMenuItem] = [
+/// A titled group of catalog entries (one menu or menu section).
+struct ChromeMenuSection: Identifiable {
+    let id: String
+    let title: String
+    let items: [ChromeMenuItem]
+}
+
+enum ChromeMenuCatalog {
+    static let build: [ChromeMenuItem] = [
         .init(
             id: "ride", title: "Build ride", subtitle: "New transport, thrill, gentle, shops",
             systemImage: "car.fill", fallbackImage: "car", action: .constructRide),
@@ -41,7 +56,7 @@ enum ParkMenuCatalog {
             systemImage: "tram.fill", fallbackImage: "bus.fill", action: .rideList),
     ]
 
-    static let park: [ParkMenuItem] = [
+    static let park: [ChromeMenuItem] = [
         .init(
             id: "park", title: "Park info", subtitle: "Name, entrance, awards",
             systemImage: "flag.fill", fallbackImage: "flag", action: .parkInformation),
@@ -63,7 +78,7 @@ enum ParkMenuCatalog {
             systemImage: "newspaper.fill", fallbackImage: "envelope.fill", action: .recentNews),
     ]
 
-    static let view: [ParkMenuItem] = [
+    static let view: [ChromeMenuItem] = [
         .init(
             id: "map", title: "Map", subtitle: "Overview of the whole park",
             systemImage: "map.fill", fallbackImage: "map", action: .map),
@@ -82,7 +97,7 @@ enum ParkMenuCatalog {
             systemImage: "circle.lefthalf.filled", fallbackImage: "circle", action: .transparency),
     ]
 
-    static let more: [ParkMenuItem] = [
+    static let more: [ChromeMenuItem] = [
         .init(
             id: "save", title: "Save game", subtitle: "Write the park to a file",
             systemImage: "square.and.arrow.down", fallbackImage: "square.and.arrow.up",
@@ -110,12 +125,12 @@ enum ParkMenuCatalog {
             fallbackImage: "arrow.uturn.left", action: .quitToMenu),
     ]
 
-    static let viewWindows: [ParkMenuItem] = view.filter { $0.id != "viewOptions" }
-    static let fileAndSettings: [ParkMenuItem] = more.filter { $0.action != .quitToMenu }
-    static let quitToMenu: ParkMenuItem = more.first { $0.action == .quitToMenu }
+    static let viewWindows: [ChromeMenuItem] = view.filter { $0.id != "viewOptions" }
+    static let fileAndSettings: [ChromeMenuItem] = more.filter { $0.action != .quitToMenu }
+    static let quitToMenu: ChromeMenuItem = more.first { $0.action == .quitToMenu }
         ?? more[more.count - 1]
 
-    static let viewToggles: [ParkMenuItem] = [
+    static let viewToggles: [ChromeMenuItem] = [
         .init(
             id: "underground", title: "Underground", subtitle: "Look inside from below ground",
             systemImage: "eye.fill", fallbackImage: "eye", action: .viewUnderground),
@@ -138,6 +153,70 @@ enum ParkMenuCatalog {
         .init(
             id: "heightMarks", title: "Height marks", subtitle: "Land, track, and path heights",
             systemImage: "ruler.fill", fallbackImage: "ruler", action: .viewHeightMarks),
+    ]
+
+    static let playback: [ChromeMenuItem] = [
+        .init(
+            id: "pause", title: "Pause", subtitle: "Pause or resume the park",
+            systemImage: "pause.fill", fallbackImage: "pause", action: .pause),
+        .init(
+            id: "speed", title: "Game speed", subtitle: "Normal, quick, fast, turbo",
+            systemImage: "forward.fill", fallbackImage: "forward", action: .gameSpeed),
+    ]
+
+    static let camera: [ChromeMenuItem] = [
+        .init(
+            id: "zoomIn", title: "Zoom in", subtitle: "Move the camera closer",
+            systemImage: "plus.magnifyingglass", fallbackImage: "plus", action: .zoomIn),
+        .init(
+            id: "zoomOut", title: "Zoom out", subtitle: "Move the camera away",
+            systemImage: "minus.magnifyingglass", fallbackImage: "minus", action: .zoomOut),
+        .init(
+            id: "rotate", title: "Rotate view", subtitle: "Turn the park 90 degrees",
+            systemImage: rotateViewSymbol, fallbackImage: rotateViewFallbackSymbol,
+            action: .rotateCW),
+    ]
+
+    /// Every menu group, in menu-bar order, for surfaces that build whole menus.
+    static let sections: [ChromeMenuSection] = [
+        .init(id: "playback", title: "Playback", items: playback),
+        .init(id: "camera", title: "Camera", items: camera),
+        .init(id: "build", title: "Build", items: build),
+        .init(id: "park", title: "Park", items: park),
+        .init(id: "view", title: "View", items: view),
+        .init(id: "viewToggles", title: "View Options", items: viewToggles),
+        .init(id: "more", title: "More", items: more),
+    ]
+
+    static func item(id: String) -> ChromeMenuItem? {
+        for section in sections {
+            if let match = section.items.first(where: { $0.id == id }) {
+                return match
+            }
+        }
+        return nil
+    }
+
+    /// Mac menu bar key equivalents, keyed by item id (from MacMenuBar.swift).
+    static let shortcuts: [String: KeyboardShortcut] = [
+        "save": KeyboardShortcut("s", modifiers: .command),
+        "load": KeyboardShortcut("o", modifiers: .command),
+        "options": KeyboardShortcut(",", modifiers: .command),
+        "zoomIn": KeyboardShortcut("=", modifiers: .command),
+        "zoomOut": KeyboardShortcut("-", modifiers: .command),
+        "finances": KeyboardShortcut("f", modifiers: .command),
+        "research": KeyboardShortcut("d", modifiers: .command),
+        "rides": KeyboardShortcut("r", modifiers: .command),
+        "park": KeyboardShortcut("p", modifiers: .command),
+        "staff": KeyboardShortcut("s", modifiers: [.command, .option]),
+        "guests": KeyboardShortcut("g", modifiers: .command),
+        "news": KeyboardShortcut("m", modifiers: [.command, .option]),
+        "cheats": KeyboardShortcut("c", modifiers: [.command, .option]),
+        "transparency": KeyboardShortcut("t", modifiers: .command),
+        "underground": KeyboardShortcut("1", modifiers: .command),
+        "seeThroughRides": KeyboardShortcut("3", modifiers: .command),
+        "seeThroughScenery": KeyboardShortcut("4", modifiers: .command),
+        "showGuests": KeyboardShortcut("6", modifiers: .command),
     ]
 
     static let constructRideSymbol = "car.fill"

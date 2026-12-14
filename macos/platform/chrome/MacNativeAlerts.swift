@@ -3,7 +3,8 @@
  *
  * OpenRCT2 Touch is licensed under the GNU General Public License version 3.
  *
- * CJ HIG lock: Tier 1 confirms = system NSAlert (choice A).
+ * CJ HIG lock: Tier 1 confirms = system NSAlert (choice A). The shared
+ * prompt flows (ChromePanels.cpp) reach these through MacPanelPresenter.
  *****************************************************************************/
 
 import AppKit
@@ -65,9 +66,9 @@ func OpenRCT2MacNativeAlertConfirm(
 // MARK: - Text input (1.9)
 
 enum MacNativeTextInput {
-    /// Returns true if OK pressed; writes result into `out`.
+    /// Runs a modal text field alert. Returns the text on OK, nil on Cancel.
     @MainActor
-    static func prompt(title: String, message: String, initial: String, out: UnsafeMutablePointer<CChar>, outLen: Int) -> Int32 {
+    static func prompt(title: String, message: String, initial: String) -> String? {
         let alert = NSAlert()
         alert.messageText = title.isEmpty ? "Enter Text" : title
         alert.informativeText = message
@@ -85,37 +86,12 @@ enum MacNativeTextInput {
 
         NSApp.activate(ignoringOtherApps: true)
         let response = alert.runModal()
-        guard response == .alertFirstButtonReturn else { return 0 }
-
-        let value = field.stringValue
-        _ = value.withCString { src in
-            strlcpy(out, src, outLen)
-        }
-        return 1
-    }
-}
-
-@_cdecl("OpenRCT2MacNativeTextInput")
-func OpenRCT2MacNativeTextInput(
-    _ title: UnsafePointer<CChar>?,
-    _ message: UnsafePointer<CChar>?,
-    _ initial: UnsafePointer<CChar>?,
-    _ out: UnsafeMutablePointer<CChar>?,
-    _ outLen: Int
-) -> Int32 {
-    guard let out, outLen > 0 else { return 0 }
-    let t = title.map { String(cString: $0) } ?? ""
-    let m = message.map { String(cString: $0) } ?? ""
-    let i = initial.map { String(cString: $0) } ?? ""
-    return MainActor.assumeIsolated {
-        MacNativeTextInput.prompt(title: t, message: m, initial: i, out: out, outLen: outLen)
+        guard response == .alertFirstButtonReturn else { return nil }
+        return field.stringValue
     }
 }
 
 // MARK: - Change keyboard shortcut (1.10)
-
-@_silgen_name("OpenRCT2MacNativeShortcutApplyChord")
-func OpenRCT2MacNativeShortcutApplyChord(_ id: UnsafePointer<CChar>?, _ chord: UnsafePointer<CChar>?)
 
 enum MacChangeShortcutAlert {
     @MainActor
@@ -143,7 +119,7 @@ enum MacChangeShortcutAlert {
             }
             let chord = parts.joined(separator: "+")
             if !chord.isEmpty {
-                OpenRCT2MacNativeShortcutApplyChord(id, chord)
+                OpenRCT2ChromeShortcutApplyChord(id, chord)
                 if let monitor {
                     NSEvent.removeMonitor(monitor)
                 }
@@ -158,15 +134,8 @@ enum MacChangeShortcutAlert {
             NSEvent.removeMonitor(monitor)
         }
         if response == .alertFirstButtonReturn {
-            OpenRCT2MacNativeShortcutApplyChord(id, "")
+            OpenRCT2ChromeShortcutApplyChord(id, "")
         }
         return true
     }
-}
-
-@_cdecl("OpenRCT2MacNativeShortcutChangeShow")
-func OpenRCT2MacNativeShortcutChangeShow(_ id: UnsafePointer<CChar>?) -> Bool {
-    let sid = id.map { String(cString: $0) } ?? ""
-    guard !sid.isEmpty else { return false }
-    return MainActor.assumeIsolated { MacChangeShortcutAlert.present(id: sid) }
 }

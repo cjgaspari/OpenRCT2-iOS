@@ -43,21 +43,40 @@ final class LoadSaveModel {
         snapshot?.files ?? []
     }
 
+    /// Set by hosts that can re-list files on demand (the Mac); the browser
+    /// shows a Refresh control only when this is non-nil.
+    @ObservationIgnored
+    var onRefresh: (() -> Void)?
+
+    /// iPhone/iPad path: the engine sends a JSON snapshot
+    /// (`NativeLoadSave.iOS.mm`).
     func present(snapshotJSON: String) {
         guard let data = snapshotJSON.data(using: .utf8) else {
             return
         }
 
         do {
-            let decoded = try JSONDecoder().decode(LoadSaveSnapshot.self, from: data)
-            snapshot = decoded
-            saveName = decoded.defaultName
-            presentationGeneration += 1
-            isPresented = true
-            onPresentationChanged?()
+            present(snapshot: try JSONDecoder().decode(LoadSaveSnapshot.self, from: data))
         } catch {
             NSLog("[OpenRCT2Touch] native load/save: invalid snapshot: %@", String(describing: error))
         }
+    }
+
+    func present(snapshot decoded: LoadSaveSnapshot) {
+        snapshot = decoded
+        saveName = decoded.defaultName
+        presentationGeneration += 1
+        isPresented = true
+        onPresentationChanged?()
+    }
+
+    /// Replaces the file list, keeping the typed save name.
+    func updateFiles(_ updated: LoadSaveSnapshot) {
+        snapshot = updated
+    }
+
+    func refresh() {
+        onRefresh?()
     }
 
     func dismissFromEngine() {
@@ -93,7 +112,7 @@ final class LoadSaveModel {
         return files.first { $0.name.lowercased() == target }
     }
 
-    private func queue(_ action: ParkChromeAction, extra: Int32 = ParkChromeAction.extraXor) {
+    private func queue(_ action: ChromeAction, extra: Int32 = ChromeAction.extraXor) {
         #if DEBUG
         NSLog("[OpenRCT2Touch] native load/save: queued action %d extra %d", action.rawValue, extra)
         #endif

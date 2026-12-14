@@ -100,11 +100,14 @@ if (CMAKE_GENERATOR STREQUAL "Xcode")
         COMMAND "${CMAKE_COMMAND}" -E copy_directory
         "${ROOT_DIR}/assets/engine"
         "$<TARGET_BUNDLE_DIR:openrct2-touch>"
+        COMMAND "${CMAKE_COMMAND}" -E copy_directory
+        "${ROOT_DIR}/macos/platform/chrome/ToolbarSprites/cleaned"
+        "$<TARGET_BUNDLE_DIR:openrct2-touch>/ToolbarSprites"
         COMMAND "${ROOT_DIR}/scripts/stage-ios-licenses.sh"
         "$<TARGET_BUNDLE_DIR:openrct2-touch>"
         "${VCPKG_INSTALLED_DIR}"
         "${VCPKG_TARGET_TRIPLET}"
-        COMMENT "Staging redistributable OpenRCT2 engine assets before signing")
+        COMMENT "Staging redistributable OpenRCT2 engine assets and toolbar sprites before signing")
     if (OPENRCT2_BUNDLE_LOCAL_RCT2)
         add_custom_command(TARGET openrct2-touch PRE_BUILD
             COMMAND "${ROOT_DIR}/scripts/bundle-local-rct2.sh"
@@ -123,6 +126,9 @@ else ()
         COMMAND "${CMAKE_COMMAND}" -E copy_directory
             "${ROOT_DIR}/assets/engine"
             "$<TARGET_BUNDLE_DIR:openrct2-touch>"
+        COMMAND "${CMAKE_COMMAND}" -E copy_directory
+            "${ROOT_DIR}/macos/platform/chrome/ToolbarSprites/cleaned"
+            "$<TARGET_BUNDLE_DIR:openrct2-touch>/ToolbarSprites"
         COMMAND "${ROOT_DIR}/scripts/stage-ios-licenses.sh"
             "$<TARGET_BUNDLE_DIR:openrct2-touch>"
             "${VCPKG_INSTALLED_DIR}"

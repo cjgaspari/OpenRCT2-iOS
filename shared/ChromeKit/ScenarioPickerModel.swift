@@ -74,28 +74,39 @@ final class ScenarioPickerModel {
         snapshot?.scenarios.filter { $0.sourceID == sourceID } ?? []
     }
 
+    /// iPhone/iPad path: the engine sends a JSON snapshot
+    /// (`NativeScenarioPicker.iOS.mm`).
     func present(snapshotJSON: String) {
         guard let data = snapshotJSON.data(using: .utf8) else {
             return
         }
 
         do {
-            let decoded = try JSONDecoder().decode(ScenarioPickerSnapshot.self, from: data)
-            snapshot = decoded
-            selectedSourceID = decoded.sources.contains { $0.id == decoded.selectedSourceID }
-                ? decoded.selectedSourceID
-                : decoded.sources.first?.id
-            selectedScenarioID = preferredScenarioID(in: selectedSourceID)
-            previewImage = nil
-            isPreviewLoading = false
-            isStarting = false
-            presentationGeneration += 1
-            isPresented = true
-            onPresentationChanged?()
-            requestSelectedPreview()
+            present(snapshot: try JSONDecoder().decode(ScenarioPickerSnapshot.self, from: data))
         } catch {
             NSLog("[OpenRCT2Touch] native scenario picker: invalid snapshot: %@", String(describing: error))
         }
+    }
+
+    func present(snapshot decoded: ScenarioPickerSnapshot) {
+        snapshot = decoded
+        selectedSourceID = decoded.sources.contains { $0.id == decoded.selectedSourceID }
+            ? decoded.selectedSourceID
+            : decoded.sources.first?.id
+        selectedScenarioID = preferredScenarioID(in: selectedSourceID)
+        previewImage = nil
+        isPreviewLoading = false
+        isStarting = false
+        presentationGeneration += 1
+        isPresented = true
+        onPresentationChanged?()
+        requestSelectedPreview()
+    }
+
+    /// Replaces the scenario list without re-presenting (used by hosts that
+    /// load one source at a time when `scenarioSource` is queued).
+    func updateScenarios(_ updated: ScenarioPickerSnapshot) {
+        snapshot = updated
     }
 
     func dismissFromEngine() {
@@ -115,10 +126,11 @@ final class ScenarioPickerModel {
             return
         }
         selectedSourceID = sourceID
-        selectedScenarioID = preferredScenarioID(in: sourceID)
         previewImage = nil
         isPreviewLoading = false
+        // Queue first: a host may load the source's scenarios synchronously.
         queue(.scenarioSource, extra: sourceID)
+        selectedScenarioID = preferredScenarioID(in: sourceID)
         requestSelectedPreview()
     }
 
@@ -198,7 +210,7 @@ final class ScenarioPickerModel {
         queue(.scenarioPreview, extra: scenario.id)
     }
 
-    private func queue(_ action: ParkChromeAction, extra: Int32 = ParkChromeAction.extraXor) {
+    private func queue(_ action: ChromeAction, extra: Int32 = ChromeAction.extraXor) {
         #if DEBUG
         NSLog("[OpenRCT2Touch] native scenario picker: queued action %d extra %d", action.rawValue, extra)
         #endif
